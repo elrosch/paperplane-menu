@@ -1,6 +1,9 @@
 {
   "comment": "The RK3326's values for the frontend's templates (frontend/templates/*.in, scripts/render_frontend.py): the A10 Mini V4 and the R36S share this chip's folder (the R36S's panel rotation and refresh rate come from the menu's runtime file at each launch). Text lines are lists; buttons are [name, joydev number] in the order of their retroarch.cfg lines.",
   "values": {
+    "video_why": "KMS, GLES on Mesa's Panfrost",
+    "video_driver": "gl",
+    "video_context": "kms",
     "header": [
       "# PaperPlane: RetroArch settings. On the read-only root. RetroArch reads, in order: this file,",
       "# then on GAMES PaperPlane/retroarch.cfg (written by RetroArch's own \"Save Current",

@@ -1,6 +1,9 @@
 {
   "comment": "The H700's values for the frontend's templates (frontend/templates/*.in, scripts/render_frontend.py): every H700 handheld (the RG SP; the other models with their device values below). Text lines are lists; buttons are [name, joydev number] in the order of their retroarch.cfg lines.",
   "values": {
+    "video_why": "KMS, GLES on Mesa's Panfrost",
+    "video_driver": "gl",
+    "video_context": "kms",
     "header": [
       "# PaperPlane: RetroArch settings for the RG SP (platform h700). On the read-only",
       "# root. RetroArch reads, in order: this file, then on GAMES PaperPlane/retroarch.cfg (written by",
