@@ -4,6 +4,14 @@
     "video_why": "Vulkan on Mesa's PowerVR driver, straight to the panel (VK_KHR_display)",
     "video_driver": "vulkan",
     "video_context": "khr_display",
+    "shader_dir": "/frontend/paperplane/shaders",
+    "shader_why": [
+      "# The game's picture: a shader for every system, chosen for its screen (scripts/make_frontend.py SLANG_PRESETS):",
+      "# CRT Royale's look for the TV consoles and the arcade, an LCD's grid for the Game Boys, sharp-bilinear for the",
+      "# rest. RetroArch finds the root's preset for the core, <core name>/<core name>.slangp beside this file; a preset",
+      "# saved on GAMES (rgui_config_directory) is found first. RetroArch's menu lists shaders/, the originals of the light",
+      "# versions in shaders/originals."
+    ],
     "header": [
       "# PaperPlane: RetroArch settings for the TrimUI Brick (chip a133p). On the read-only root. The H700's file with this",
       "# device's values for the display and the buttons; RetroArch reads the same files after it in the same order."
@@ -28,11 +36,16 @@
       "# ---- Buttons: /dev/input/js0 (TrimUI Brick Gamepad). No udev on this system, so the udev joypad driver sees nothing.",
       "# Numbers are joydev's order of the gamepad's key codes, ascending, from the codes its device tree gives: B 304, A 305,",
       "# X 307, Y 308 (the other way round than the H700 models), L1 310, R1 311, L2 312, R2 313, Select 314, Start 315,",
-      "# Menu 316, Up 544, Down 545, Left 546, Right 547."
+      "# Menu 316, Up 544, Down 545, Left 546, Right 547.",
+      "# Bluetooth controllers: RetroArch's autodetect on, with the profiles in /frontend/paperplane/autoconfig/linuxraw/",
+      "# (as on the H700 models): the Brick's own gamepad is js0, a controller the next jsN."
     ],
-    "autodetect": "false",
-    "max_users": "1",
-    "autoconfig_cfg": [],
+    "autodetect": "true",
+    "max_users": "4",
+    "autoconfig_cfg": [
+      "joypad_autoconfig_dir = \"/frontend/paperplane/autoconfig\"",
+      "notification_show_autoconfig = \"false\""
+    ],
     "buttons": [
       [
         "b",
@@ -106,7 +119,9 @@
     ],
     "display_heading": "no rotation",
     "buttons_heading": "",
-    "autoconfig_protected": [],
+    "autoconfig_protected": [
+      "joypad_autoconfig_dir = \"/frontend/paperplane/autoconfig\""
+    ],
     "asound_header": [
       "# PaperPlane on the TrimUI Brick (chip a133p). PaperPlane supplies no ALSA configuration;",
       "# alsa-lib's own files are PaperPlane's (/usr/share/alsa)."
@@ -116,12 +131,41 @@
       "# of 512 frames. The menu sets the codec's mixer before any game; nothing here touches it.",
       "# direct: no mixing, for a test of lower latency. To try it, add"
     ],
-    "asound_env_why": [],
+    "asound_env_why": [
+      "# pp_rate plays to pp_mix, or to the PCM the environment's PP_ALSA_PCM names: the menu gives a port",
+      "# PP_ALSA_PCM=pp_bt_mix while a Bluetooth audio device plays the sound (src/features/ports.h pp_ports_sound).",
+      "# alsa-lib's getenv function: unset -> pp_mix, set -> that PCM."
+    ],
     "asound_default_slave": [
-      "\tslave.pcm \"pp_mix\""
+      "\tslave.pcm {",
+      "\t\t@func getenv",
+      "\t\tvars [ PP_ALSA_PCM ]",
+      "\t\tdefault \"pp_mix\"",
+      "\t}"
     ],
     "asound_tv": [],
-    "asound_bt": [],
+    "asound_bt": [
+      "# pp_bt: a Bluetooth audio device's sound (headphones, a speaker), the loopback card (snd-aloop, id Loopback)",
+      "# whose capture side PaperPlane's relay (ppbt-audio) sends to the device, by name so that its number does not",
+      "# matter. Software mixing as default's at its rate and period, its own ipc_key. The menu names it in a game's",
+      "# runtime file (audio_device) while a Bluetooth audio device plays; it exists only once PaperPlane has loaded",
+      "# the loopback's module for one (never at boot).",
+      "pcm.pp_bt {",
+      "\ttype plug",
+      "\tslave.pcm \"pp_bt_mix\"",
+      "}",
+      "pcm.pp_bt_mix {",
+      "\ttype dmix",
+      "\tipc_key 7283",
+      "\tslave {",
+      "\t\tpcm \"hw:CARD=Loopback,DEV=0\"",
+      "\t\tformat S16_LE",
+      "\t\trate 44100",
+      "\t\tperiod_size 512",
+      "\t\tbuffer_size 8192",
+      "\t}",
+      "}"
+    ],
     "boxart_size": "300 x 392",
     "hotkey_name": "Menu",
     "network_files": [

@@ -30,7 +30,7 @@ const struct pp_chip pp_chip_a133p = {
 	.wake_alarm_rtc1 = 0, /* the SoC's RTC is rtc0, the only one */
 	.sleep_tests = 0,
 	.hdmi = 0,
-	.bluetooth = 0,
+	.bluetooth = 1,
 	.sound_lead_ms = 60,
 	.rot180_env = NULL,
 	.bat_capacity = "battery/capacity", .bat_status = "battery/status", .bat_voltage = "battery/voltage_now",
