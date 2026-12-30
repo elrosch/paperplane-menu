@@ -4,6 +4,12 @@
     "video_why": "KMS, GLES on Mesa's Panfrost",
     "video_driver": "gl",
     "video_context": "kms",
+    "shader_dir": "/mnt/games/PaperPlane/retroarch-files/shaders",
+    "shader_why": [
+      "# The game's picture: sharp-bilinear-simple for every system. RetroArch finds the root's preset for the core,",
+      "# <core name>/<core name>.glslp beside this file, which points to shaders/paperplane-default.glslp; a preset saved",
+      "# on GAMES (rgui_config_directory) is found first. At an exact integer scale the picture is the same as without it."
+    ],
     "header": [
       "# PaperPlane: RetroArch settings for the RG SP (platform h700). On the read-only",
       "# root. RetroArch reads, in order: this file, then on GAMES PaperPlane/retroarch.cfg (written by",

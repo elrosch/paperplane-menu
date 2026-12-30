@@ -103,6 +103,26 @@ SHADER_DIR = os.path.join("frontend", "shared", "shaders")
 SHADER_PRESET = b'#reference "../shaders/paperplane-default.glslp"\n'
 
 
+# The same for RetroArch's Vulkan driver (the A133P), which takes slang shaders only: <name>/<name>.slangp. A console
+# for the TV has the look of a CRT, a handheld that of an LCD, in versions light enough for 60 frames a second on its
+# GPU; a core not named here has sharp-bilinear, as every core has on the other chips. SLANG_FOLDERS: a system of the
+# other kind that shares the core, by its games' folder (RetroArch looks for <name>/<folder>.slangp first).
+CRT, LCD = "crt-royale-lite", "lcd-grid"
+SLANG_PRESETS = {
+    "FCEUmm": CRT, "Snes9x": CRT, "Beetle Supafaust": CRT, "PCSX-ReARMed": CRT, "PicoDrive": CRT,
+    "Beetle PCE Fast": CRT, "Stella": CRT, "FinalBurn Neo": CRT,
+    "mGBA": "lcd-grid-gba", "gpSP": "lcd-grid-gba", "Gambatte": LCD, "RACE": LCD, "Beetle WonderSwan": LCD,
+    "Potator": LCD, "Handy": LCD, "PokeMini": LCD,
+}
+SLANG_FOLDERS = {"PicoDrive": {"gamegear": LCD}, "mGBA": {"sgb": CRT, "gb": LCD, "gbc": LCD}, "Gambatte": {"sgb": CRT}}
+
+
+def slang_presets(name):
+    """{zip name: text} of the presets of the core called name for the Vulkan driver."""
+    found = {name: SLANG_PRESETS.get(name, "paperplane-default"), **SLANG_FOLDERS.get(name, {})}
+    return {f"{name}/{n}.slangp": f'#reference "../shaders/{p}.slangp"\n'.encode() for n, p in found.items()}
+
+
 def shader_files():
     """{zip name: source path} of SHADER_DIR's files, in name order."""
     files = {}

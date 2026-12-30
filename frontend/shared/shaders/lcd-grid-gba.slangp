@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# PaperPlane: the look of lcd-grid-v2-gba-color, light enough for a PowerVR GE8300.
+# lcd-grid-across reads its table from the frame before (GridColumnsFeedback): the table never changes, and drawn
+# after the picture's own steps it leaves them the game's size as their "source".
+shaders = "6"
+
+shader0 = "slang/gba-lut.slang"
+filter_linear0 = "false"
+scale_type0 = "source"
+scale0 = "1.0"
+
+shader1 = "slang/lcd-grid-linear.slang"
+filter_linear1 = "false"
+scale_type1 = "source"
+scale1 = "1.0"
+srgb_framebuffer1 = "true"
+alias1 = "GridLinear"
+
+shader2 = "slang/lcd-grid-across.slang"
+filter_linear2 = "false"
+scale_type_x2 = "viewport"
+scale_x2 = "1.0"
+scale_type_y2 = "source"
+scale_y2 = "1.0"
+srgb_framebuffer2 = "true"
+alias2 = "GridAcross"
+
+shader3 = "slang/lcd-grid-columns.slang"
+filter_linear3 = "false"
+scale_type_x3 = "viewport"
+scale_x3 = "1.0"
+scale_type_y3 = "absolute"
+scale_y3 = "2"
+srgb_framebuffer3 = "true"
+alias3 = "GridColumns"
+
+shader4 = "slang/lcd-grid-rows.slang"
+filter_linear4 = "false"
+scale_type_x4 = "absolute"
+scale_x4 = "1"
+scale_type_y4 = "viewport"
+scale_y4 = "1.0"
+srgb_framebuffer4 = "true"
+alias4 = "GridRows"
+
+shader5 = "slang/lcd-grid-output.slang"
+filter_linear5 = "false"
+scale_type5 = "viewport"
+scale5 = "1.0"
+
+textures = "SamplerLUT1;SamplerLUT2"
+SamplerLUT1 = "slang/gba-grey1.png"
+SamplerLUT1_linear = "true"
+SamplerLUT2 = "slang/gba-grey2.png"
+SamplerLUT2_linear = "true"

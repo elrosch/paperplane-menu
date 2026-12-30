@@ -75,6 +75,10 @@ stay on that user's card. None of them is part of PaperPlane, its images or its 
 | RetroArch assets: icons and fonts | CC-BY-4.0; fonts OFL-1.1, Apache-2.0, Bitstream-Vera and M+ licences | https://github.com/libretro/retroarch-assets |
 | Joypad profiles | MIT | https://github.com/libretro/retroarch-joypad-autoconfig |
 | sharp-bilinear-simple, the games' shader (`shaders/interpolation/` in the frontend folder, from `frontend/shared/shaders/`), glsl-shaders at 69d34290, unchanged | Public domain (the shader's header) | https://github.com/libretro/glsl-shaders |
+| CRT Royale by TroggleMonkey, slang-shaders at b928704: its beam and mask formulas and its slot mask, in PaperPlane's light version (`crt-royale-lite.slangp`, `slang/royale-*`; the A133P) | GPL-2.0-or-later | https://github.com/libretro/slang-shaders |
+| lcd-grid-v2 by cgwg, slang-shaders at b928704: its formulas, in PaperPlane's light version (`lcd-grid.slangp`, `lcd-grid-gba.slangp`, `slang/lcd-grid-*`; the A133P) | GPL-2.0-or-later | https://github.com/libretro/slang-shaders |
+| GBA-LUT and gba-color by hunterk and Pokefan531, slang-shaders at b928704 (`slang/gba-lut.slang` and `slang/gba-grey*.png` unchanged; gba-color's table) | gba-color: public domain (its header); GBA-LUT: none stated in the file | https://github.com/libretro/slang-shaders |
+| A selection of slang-shaders at b928704, unchanged, for RetroArch's shader menu (`shaders/originals/`, from `frontend/a133p/shaders/`; the A133P) | Each file's header; GPL-2.0-or-later for most, public domain for some | https://github.com/libretro/slang-shaders |
 
 ## libretro cores
 
