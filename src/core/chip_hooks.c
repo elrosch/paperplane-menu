@@ -15,7 +15,12 @@ int pp_brightness_set(int level) { return H700 ? pp_h700_brightness_set(level) :
 int pp_brightness_get(void) { return H700 ? pp_h700_brightness_get() : pp_rk3326_brightness_get(); }
 int pp_backlight_power(int on) { return H700 ? pp_h700_backlight_power(on) : pp_rk3326_backlight_power(on); }
 int pp_rtc_wakealarm(long long at) { return pp_on_h700() ? pp_h700_rtc_wakealarm(at) : pp_rk3326_rtc_wakealarm(at); }
-void pp_performance_on(void) { if (H700) pp_h700_performance_on(); else pp_rk3326_performance_on(); }
+void pp_performance_on(void)
+{
+	if (pp_on_a133p()) pp_a133p_performance_on();
+	else if (H700) pp_h700_performance_on();
+	else pp_rk3326_performance_on();
+}
 void pp_jack_changed(int headphones) { if (H700) pp_h700_jack_changed(headphones); }
 void pp_mute_switch(int on) { if (H700) pp_h700_mute_switch(on); }
 void pp_night_set(int warmth) { if (pp_on_a133p()) pp_a133p_night_set(warmth); }

@@ -25,6 +25,15 @@
 #define PP_A133P_GPU_DEVICE "1800000.gpu"
 #define PP_A133P_GPU_MODULE "powervr"
 
+/* ---- the CPU's clock ----
+ *
+ * The kernel starts at the top step, 1800 MHz, for a fast start; once the menu is up the clock follows the load
+ * (schedutil), never below 1008 MHz: the steps under it have the same lowest voltage, so they save little and only make a
+ * game's first busy moment slower. The four cores have one clock and no deeper idle state than WFI. A kernel without
+ * schedutil keeps the top step. */
+#define PP_A133P_CPUFREQ "devices/system/cpu/cpufreq/policy0"
+#define PP_A133P_CPU_MIN_KHZ 1008000
+
 /* ---- night mode ---- */
 
 /* The panel output's gain of red, green and blue, each 0 to 256 (PaperPlane's kernel patch 3100: the TCON's gamma
