@@ -24,9 +24,17 @@ uint32_t pp_lights_hue(int degrees)
 	}
 }
 
-uint32_t pp_lights_pick(int colour)
+/* A light mixes white in where a screen shows a pale colour, so most of the grey part goes; the strongest channel at lit. */
+static uint32_t strong(int r, int g, int b, int lit)
 {
-	return colour <= 0 || colour >= PP_LIGHTS_COLOURS ? 0xffffff : pp_lights_hue((colour - 1) * 10);
+	const int grey = min3(r, g, b) * 3 / 4, top = max3(r, g, b) - grey;
+	return top <= 0 ? rgb(lit, lit, lit) : rgb((r - grey) * lit / top, (g - grey) * lit / top, (b - grey) * lit / top);
+}
+
+uint32_t pp_lights_pick(int colour, uint32_t accent)
+{
+	if (colour <= 0 || colour >= PP_LIGHTS_COLOURS) return strong(ch(accent, 16), ch(accent, 8), ch(accent, 0), 255);
+	return colour == 1 ? 0xffffff : pp_lights_hue((colour - 2) * 10);
 }
 
 uint32_t pp_lights_mix(uint32_t from, uint32_t to, int part)
@@ -79,10 +87,7 @@ uint32_t pp_lights_dominant(const uint32_t *px, int n)
 	}
 	int v[3];
 	for (int j = 0; j < 3; j++) v[j] = (int)(c[j] / total);
-	/* A light mixes white in where a screen shows a pale colour, so most of the grey part goes. */
-	const int grey = min3(v[0], v[1], v[2]) * 3 / 4, top = max3(v[0], v[1], v[2]) - grey;
-	for (int j = 0; j < 3; j++) v[j] = (v[j] - grey) * lit / top;
-	return rgb(v[0], v[1], v[2]);
+	return strong(v[0], v[1], v[2], lit);
 }
 
 uint32_t pp_lights_out(uint32_t colour, int level)

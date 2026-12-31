@@ -757,7 +757,7 @@ void test_settings_locked_timers(void)
 	struct pp_settings s;
 	char v[64];
 	pp_settings_defaults(&s);
-	for (int i = 0; i < SET_COUNT; i++) CHECK_EQ(pp_setting_locked(&s, (enum pp_setting_id)i), i == SET_NIGHT_WARMTH || i == SET_LIGHT_COLOUR || i == SET_LIGHT_LEVEL); /* the defaults: only night mode's and the lights' */
+	for (int i = 0; i < SET_COUNT; i++) CHECK_EQ(pp_setting_locked(&s, (enum pp_setting_id)i), i == SET_NIGHT_WARMTH); /* the defaults: only night mode's */
 	s.sleep_after_s = 300;
 	s.sleep_poweroff_s = 3600;
 	s.screen_off_s = 0;
@@ -1011,7 +1011,6 @@ void test_settings_choices(void)
 			for (int dir = -1; dir <= 1; dir += 2) {
 				const int next = i + dir;
 				pp_settings_defaults(&s);
-				if (id == SET_LIGHT_COLOUR) s.lights = 1; /* no choice while the lights are off */
 				pp_setting_choose(&s, id, i);
 				CHECK_EQ(pp_setting_choice(&s, id), i);
 				if (ends && (next < 0 || next >= n)) {

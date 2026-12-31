@@ -45,6 +45,7 @@ void pp_settings_defaults(struct pp_settings *s)
 	s->side_switch = PP_SWITCH_MUTE;
 	s->night_warmth = PP_NIGHT_WARMTH_DEFAULT;
 	s->night_brightness = PP_NIGHT_BRIGHTNESS_DEFAULT;
+	s->lights = PP_LIGHTS_BREATHE; /* in the menu's colour: light_colour 0 */
 	s->light_level = PP_LIGHT_LEVEL_DEFAULT;
 	s->light_cheevo = 1;
 	s->screen_off_s = 300;
@@ -404,7 +405,7 @@ int pp_settings_format(const struct pp_settings *s, char *out, size_t len)
 		n += snprintf(out + n, len - (size_t)n, "night_warmth=%d\n", s->night_warmth);
 	if (s->night_brightness != PP_NIGHT_BRIGHTNESS_DEFAULT && (size_t)n < len)
 		n += snprintf(out + n, len - (size_t)n, "night_brightness=%d\n", s->night_brightness);
-	if (s->lights > PP_LIGHTS_OFF && s->lights < PP_LIGHTS_MODES && (size_t)n < len)
+	if (s->lights != PP_LIGHTS_BREATHE && s->lights >= 0 && s->lights < PP_LIGHTS_MODES && (size_t)n < len)
 		n += snprintf(out + n, len - (size_t)n, "lights=%s\n", g_light_words[s->lights]);
 	if (s->light_colour && (size_t)n < len)
 		n += snprintf(out + n, len - (size_t)n, "light_colour=%d\n", s->light_colour);
@@ -613,7 +614,8 @@ void pp_setting_value(const struct pp_settings *s, enum pp_setting_id id, char *
 		break;
 	}
 	case SET_LIGHT_COLOUR: /* a hue as its angle: the lights show it while it changes */
-		if (s->light_colour) snprintf(out, len, "%d\xc2\xb0", (s->light_colour - 1) * 10);
+		if (s->light_colour > 1) snprintf(out, len, "%d\xc2\xb0", (s->light_colour - 2) * 10);
+		else if (!s->light_colour) snprintf(out, len, "%s", T("Menu colour"));
 		else snprintf(out, len, "%s", T("White"));
 		break;
 	case SET_LIGHT_LEVEL: snprintf(out, len, "%d", s->light_level); break;

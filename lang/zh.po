@@ -2803,3 +2803,7 @@ msgstr "解锁成就时"
 #: src/core/ui.c
 msgid "Button lights"
 msgstr "按键灯"
+
+#: src/core/settings.c
+msgid "Menu colour"
+msgstr "菜单颜色"

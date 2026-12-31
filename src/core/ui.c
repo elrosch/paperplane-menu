@@ -4656,6 +4656,7 @@ static void roles_in_force(void)
 	struct pp_roles r;
 	pp_roles_resolve(&theme, bg, ac, &r);
 	pp_roles_use(&r);
+	if (ui.theme_known && ui.set && !ui.launching[0]) pp_lights_accent(r.accent); /* not a launch's screens' */
 	last_theme = theme;
 	last_bg = bg;
 	last_ac = ac;

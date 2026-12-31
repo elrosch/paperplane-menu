@@ -330,6 +330,10 @@ msgstr ""
 msgid "Ambient"
 msgstr ""
 
+#: src/core/settings.c
+msgid "Menu colour"
+msgstr ""
+
 #: src/core/settings.c src/features/theme.c
 msgid "White"
 msgstr ""

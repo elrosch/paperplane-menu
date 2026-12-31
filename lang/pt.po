@@ -2826,3 +2826,7 @@ msgstr "Ao desbloquear uma conquista"
 #: src/core/ui.c
 msgid "Button lights"
 msgstr "Luzes dos botões"
+
+#: src/core/settings.c
+msgid "Menu colour"
+msgstr "Cor do menu"

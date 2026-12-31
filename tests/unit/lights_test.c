@@ -29,9 +29,14 @@ static void test_colours(void)
 	CHECK_EQ(pp_lights_hue(120), 0x00ff00);
 	CHECK_EQ(pp_lights_hue(-120), 0x0000ff);
 	CHECK_EQ(pp_lights_hue(420), 0xffff00);
-	CHECK_EQ(pp_lights_pick(0), 0xffffff);
-	CHECK_EQ(pp_lights_pick(1), 0xff0000);
-	CHECK_EQ(pp_lights_pick(25), 0x0000ff);
+	CHECK_EQ(pp_lights_pick(1, 0), 0xffffff);
+	CHECK_EQ(pp_lights_pick(2, 0), 0xff0000);
+	CHECK_EQ(pp_lights_pick(26, 0), 0x0000ff);
+	const uint32_t green = pp_lights_pick(0, 0x15803d); /* the menu's: as strong as any other, still its hue */
+	CHECK_EQ(green >> 8 & 255, 255);
+	CHECK(abs(hue_of(green) - hue_of(0x15803d)) < 5);
+	CHECK_EQ(pp_lights_pick(0, 0x404040), 0xffffff);
+	CHECK_EQ(pp_lights_pick(0, 0), 0xffffff);
 	CHECK_EQ(pp_lights_mix(0x000000, 0xffffff, 256), 0xffffff);
 	CHECK_EQ(pp_lights_mix(0xff0000, 0x0000ff, 0), 0xff0000);
 	/* Never above the ceiling, brighter level by level, and a lit channel never dark. */
@@ -92,25 +97,30 @@ static void test_words(void)
 	pp_settings_defaults(&s);
 	pp_settings_format(&s, text, sizeof text);
 	CHECK(!strstr(text, "light"));
-	CHECK(pp_setting_locked(&s, SET_LIGHT_COLOUR) && pp_setting_locked(&s, SET_LIGHT_LEVEL) && !pp_setting_locked(&s, SET_LIGHT_CHEEVO));
 	pp_setting_value(&s, SET_LIGHTS, v, sizeof v);
-	CHECK_STR(v, "Off");
-	pp_setting_step(&s, SET_LIGHTS, 1);
+	CHECK_STR(v, "Breathing");
 	pp_setting_value(&s, SET_LIGHT_COLOUR, v, sizeof v);
-	CHECK_STR(v, "White");
+	CHECK_STR(v, "Menu colour");
+	s.lights = PP_LIGHTS_OFF; /* off is kept: it is not the default */
+	pp_settings_format(&s, text, sizeof text);
+	pp_settings_defaults(&back);
+	pp_settings_parse(&back, text, strlen(text));
+	CHECK_EQ(back.lights, PP_LIGHTS_OFF);
+	CHECK(pp_setting_locked(&s, SET_LIGHT_COLOUR) && pp_setting_locked(&s, SET_LIGHT_LEVEL) && !pp_setting_locked(&s, SET_LIGHT_CHEEVO));
+	pp_setting_step(&s, SET_LIGHTS, 1);
 	pp_setting_step(&s, SET_LIGHT_COLOUR, -1);
 	pp_setting_value(&s, SET_LIGHT_COLOUR, v, sizeof v);
 	CHECK_STR(v, "350\xc2\xb0");
 	pp_setting_step(&s, SET_LIGHT_LEVEL, 1);
 	pp_setting_step(&s, SET_LIGHT_CHEEVO, 1);
 	pp_settings_format(&s, text, sizeof text);
-	CHECK(strstr(text, "lights=colour\nlight_colour=36\nlight_level=6\nlight_cheevo=0\n") != NULL);
+	CHECK(strstr(text, "lights=colour\nlight_colour=37\nlight_level=6\nlight_cheevo=0\n") != NULL);
 	pp_settings_defaults(&back);
 	pp_settings_parse(&back, text, strlen(text));
-	CHECK(back.lights == PP_LIGHTS_COLOUR && back.light_colour == 36 && back.light_level == 6 && !back.light_cheevo);
-	static const char bad[] = "lights=disco\nlight_colour=37\nlight_level=0\nlight_cheevo=2\n";
+	CHECK(back.lights == PP_LIGHTS_COLOUR && back.light_colour == 37 && back.light_level == 6 && !back.light_cheevo);
+	static const char bad[] = "lights=disco\nlight_colour=38\nlight_level=0\nlight_cheevo=2\n";
 	pp_settings_parse(&back, bad, sizeof bad - 1);
-	CHECK(back.lights == PP_LIGHTS_COLOUR && back.light_colour == 36 && back.light_level == 6 && !back.light_cheevo);
+	CHECK(back.lights == PP_LIGHTS_COLOUR && back.light_colour == 37 && back.light_level == 6 && !back.light_cheevo);
 	s.lights = PP_LIGHTS_RAINBOW;
 	CHECK(pp_setting_locked(&s, SET_LIGHT_COLOUR) && !pp_setting_locked(&s, SET_LIGHT_LEVEL));
 }
@@ -173,11 +183,17 @@ static void test_thread(void)
 	setenv("PP_LIGHTS_EVENT", ev, 1);
 	CHECK(pp_lights_present());
 	s.lights = PP_LIGHTS_COLOUR;
-	s.light_colour = 1;
+	s.light_colour = 2;
 	s.light_level = 10;
 	pp_lights_settings(&s);
 	CHECK(pp_lights_wants_events());
 	CHECK(comes(0, "60 0 0") && comes(13, "60 0 0"));
+	s.light_colour = 0; /* the menu's, and it follows a change of it */
+	pp_lights_settings(&s);
+	pp_lights_accent(0x000080);
+	CHECK(comes(7, "0 0 60"));
+	pp_lights_accent(0x800000);
+	CHECK(comes(7, "60 0 0"));
 	s.lights = PP_LIGHTS_AMBIENT;
 	pp_lights_settings(&s);
 	CHECK(comes(3, "0 0 60"));

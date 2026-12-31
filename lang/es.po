@@ -2826,3 +2826,7 @@ msgstr "Al desbloquear un logro"
 #: src/core/ui.c
 msgid "Button lights"
 msgstr "Luces de botones"
+
+#: src/core/settings.c
+msgid "Menu colour"
+msgstr "Color del menú"

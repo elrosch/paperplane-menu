@@ -14,7 +14,7 @@
 struct pp_settings;
 
 enum pp_lights_mode { PP_LIGHTS_OFF, PP_LIGHTS_COLOUR, PP_LIGHTS_BREATHE, PP_LIGHTS_RAINBOW, PP_LIGHTS_AMBIENT, PP_LIGHTS_MODES };
-#define PP_LIGHTS_COLOURS 37   /* white, then a hue every 10 degrees */
+#define PP_LIGHTS_COLOURS 38   /* the menu's own (its accent colour), white, then a hue every 10 degrees */
 #define PP_LIGHTS_LEVEL_MAX 10
 /* The brightest a channel is lit, of 255: the vendor's system drives them no brighter. */
 #define PP_LIGHTS_CEILING 60
@@ -26,6 +26,8 @@ enum pp_lights_mode { PP_LIGHTS_OFF, PP_LIGHTS_COLOUR, PP_LIGHTS_BREATHE, PP_LIG
 int pp_lights_present(void);
 /* The settings, once read and after every change. Any thread; nothing is waited for. */
 void pp_lights_settings(const struct pp_settings *s);
+/* The menu's accent colour in force, 0xRRGGBB, for the lights set to it. Any thread. */
+void pp_lights_accent(uint32_t colour);
 /* Night mode (side_switch.h) is on: every light stays off, an unlock's effect too. Any thread. */
 void pp_lights_night(int on);
 /* The panel's light is on: with it off the lights are too. Any thread. */
@@ -34,7 +36,9 @@ void pp_lights_screen(int on);
 int pp_lights_wants_events(void);
 
 /* The colours, without a device (lights_colour.c). A colour is 0xRRGGBB. */
-uint32_t pp_lights_pick(int colour);                                       /* Settings' colour 0..PP_LIGHTS_COLOURS-1 */
+/* Settings' colour 0..PP_LIGHTS_COLOURS-1. The menu's accent as a light shows it: its hue at full strength (a preset is
+ * dark, for white text on it). */
+uint32_t pp_lights_pick(int colour, uint32_t accent);
 uint32_t pp_lights_hue(int degrees);                                       /* the full colour of a hue, any number */
 uint32_t pp_lights_mix(uint32_t from, uint32_t to, int part);              /* part 0..256 of the way */
 /* The strongest colour of n pixels, 0xRRGGBB: the hue with the most strong and bright pixels, as strong as a light shows

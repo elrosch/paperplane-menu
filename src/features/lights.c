@@ -29,12 +29,13 @@
 #define AMBIENT_MS 100   /* between two looks at the picture */
 #define STILL_MS 500     /* the same, once it stopped changing */
 
-struct want { int mode, colour, level, cheevo, dark; };
+struct want { int mode, colour, level, cheevo, dark; uint32_t accent; };
 
 enum { DARK_NIGHT = 1, DARK_SCREEN = 2 };
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct want g_want;
+static uint32_t g_accent = 0x15803d; /* until the menu has its colours: Hangar's green (theme.c) */
 static int g_known, g_dark, /* DARK_*: why they stay off */ g_thread, g_wake = -1;
 
 int pp_lights_present(void)
@@ -282,7 +283,7 @@ static void *lights_main(void *arg)
 			switch (w.mode) {
 			case PP_LIGHTS_BREATHE: { /* up and down in 4 s, never dark */
 				const int at = (int)(now % 4000), up = at < 2000 ? at : 4000 - at;
-				all(pp_lights_out(pp_lights_mix(0, pp_lights_pick(w.colour), 64 + up * 192 / 2000), w.level));
+				all(pp_lights_out(pp_lights_mix(0, pp_lights_pick(w.colour, w.accent), 64 + up * 192 / 2000), w.level));
 				wait = TICK_MS;
 				break;
 			}
@@ -308,7 +309,7 @@ static void *lights_main(void *arg)
 				wait = still > 20 && shown == goal ? STILL_MS : TICK_MS;
 				break;
 			default:
-				all(pp_lights_out(pp_lights_pick(w.colour), w.level));
+				all(pp_lights_out(pp_lights_pick(w.colour, w.accent), w.level));
 			}
 		}
 		struct pollfd p[2] = { { .fd = g_wake, .events = POLLIN }, { .fd = events, .events = POLLIN } };
@@ -319,6 +320,7 @@ static void *lights_main(void *arg)
 			pthread_mutex_lock(&g_lock);
 			w = g_want;
 			w.dark = g_dark;
+			w.accent = g_accent;
 			if (w.dark) { /* dark, whatever was playing */
 				w.mode = PP_LIGHTS_OFF;
 				w.cheevo = effect = 0;
@@ -341,7 +343,7 @@ static void *lights_main(void *arg)
 void pp_lights_settings(const struct pp_settings *s)
 {
 	if (!pp_lights_present()) return;
-	const struct want w = { s->lights, s->light_colour, s->light_level, s->light_cheevo, 0 };
+	const struct want w = { s->lights, s->light_colour, s->light_level, s->light_cheevo, 0, 0 };
 	pthread_mutex_lock(&g_lock);
 	const int same = g_known && !memcmp(&w, &g_want, sizeof w);
 	g_want = w;
@@ -369,6 +371,18 @@ static void dark(int why, int on)
 	const int now = on ? g_dark | why : g_dark & ~why;
 	const int same = g_dark == now;
 	g_dark = now;
+	if (g_thread > 0 && !same) {
+		const uint64_t one = 1;
+		if (write(g_wake, &one, sizeof one) < 0) { /* full: a wake is waiting already */ }
+	}
+	pthread_mutex_unlock(&g_lock);
+}
+
+void pp_lights_accent(uint32_t colour)
+{
+	pthread_mutex_lock(&g_lock);
+	const int same = g_accent == colour;
+	g_accent = colour;
 	if (g_thread > 0 && !same) {
 		const uint64_t one = 1;
 		if (write(g_wake, &one, sizeof one) < 0) { /* full: a wake is waiting already */ }
