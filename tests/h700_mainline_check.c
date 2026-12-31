@@ -3515,6 +3515,7 @@ void pp_rk3326_gpu_game_log(const char *at) { (void)at; }
 /* What only the A133P has (chip.h): never called here either. */
 void pp_side_switch_event(int on) { (void)on; }
 void pp_a133p_night_set(int warmth) { (void)warmth; }
+void pp_a133p_performance_on(void) { }
 
 int main(void)
 {

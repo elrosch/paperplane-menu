@@ -1,15 +1,39 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* PaperPlane menu: the A133P's own code (kernel_a133p_mainline.h): night mode's colours. The rest of what it does is the
+/* PaperPlane menu: the A133P's own code (kernel_a133p_mainline.h): the CPU's clock and night mode's
+ * colours. The rest of what it does is the
  * H700's (kernel_h700_mainline.c). */
 #include "kernel_a133p_mainline.h"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 
 #include "chip.h"
+#include "platform.h"
 #include "pp.h"
+
+static int cpufreq_write(const char *name, const char *text)
+{
+	char path[300];
+	snprintf(path, sizeof path, "%s/" PP_A133P_CPUFREQ "/%s", pp_env("PP_SYSFS", "/sys"), name);
+	const int fd = open(path, O_WRONLY | O_CLOEXEC);
+	const int rc = fd < 0 || write(fd, text, strlen(text)) < 0 ? -errno : 0;
+	if (fd >= 0) close(fd);
+	return rc;
+}
+
+void pp_a133p_performance_on(void)
+{
+	static int done; /* at the menu's start and at each launch: once is enough */
+	char khz[16];
+	if (done) return;
+	done = 1;
+	snprintf(khz, sizeof khz, "%d\n", PP_A133P_CPU_MIN_KHZ);
+	const int min = cpufreq_write("scaling_min_freq", khz), gov = cpufreq_write("scaling_governor", "schedutil\n");
+	pp_log_event("cpu_clock", "governor=schedutil rc=%d min_khz=%d rc=%d", gov, PP_A133P_CPU_MIN_KHZ, min);
+}
 
 void pp_a133p_night_gains(int warmth, int gain[3])
 {

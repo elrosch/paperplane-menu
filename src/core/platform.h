@@ -53,7 +53,8 @@ int pp_rtc_wakealarm(long long at);
 int pp_console_graphics(int on);
 /* KD_TEXT again from a crash signal handler: only ioctl on the open fd. */
 void pp_console_text_from_signal(void);
-/* Performance governor, ceiling from cpuinfo_max_freq and never above 1296 MHz. */
+/* Performance governor, ceiling from cpuinfo_max_freq and never above 1296 MHz. The A133P's clock follows the load
+ * instead (kernel_a133p_mainline.h). */
 void pp_performance_on(void);
 
 /* The kernel's ring buffer, the newest part if it doesn't fit. Bytes, or -1. */
