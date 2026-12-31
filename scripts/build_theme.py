@@ -53,6 +53,7 @@ TMP = os.path.join(ROOT, "out", "theme-tmp")
 SIZES = {
     "rk3326": [(720, 540), (640, 480), (720, 720), (1024, 768)],
     "h700": [(720, 540), (720, 480), (640, 480), (720, 720), (854, 480), (960, 720), (1024, 768)],
+    "a133p": [(1024, 768)],
 }
 # Built and checked (the menu's layout check and the references cover every H700 panel size) but not shipped: no
 # device has this size. A screen without its theme's pack shows Hangar (the theme is refused: there is no nearest-size

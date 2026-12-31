@@ -6,7 +6,7 @@ to the picker's size for that screen (the menu's own sum: PP_PICKER_SIZE) and wr
 (PPIMGZ1, by the theme converter: ppthemec --picture, tools/themec). Build tool only: it runs on the Mac with the host's
 compiler. Run with python3 -I.
 
-  python3 -I scripts/build_previews.py --platform rk3326|h700 [--no-art-book-next] [--no-pixel]
+  python3 -I scripts/build_previews.py --platform rk3326|h700|a133p [--no-art-book-next] [--no-pixel]
 
 Writes out/previews/<platform>/<W>x<H>/<theme>.ppz (and <theme>.png, the screen as drawn, to look at). A carousel
 theme's needs its folder (out/theme/<theme>, scripts/build_theme.py); --no-<theme> leaves it out.
@@ -37,7 +37,10 @@ SCREENS = {
     "h700": {None: ["720x480"], "rg34xx": ["720x480"], "rg40xxh": ["640x480"], "rg35xx-plus": ["640x480"],
              "rg35xx-sp": ["640x480"], "rg40xxv": ["640x480"], "rgcubexx": ["720x720"], "rg35xx-h": ["640x480"],
              "rg35xx-pro": ["640x480"], "rg34xx-sp": ["720x480"], "rg28xx": ["640x480"]},
+    "a133p": {None: ["1024x768"]},
 }
+# The A133P has no Makefile PLATFORM of its own: the screens drawn here are the H700 build's.
+BUILD_AS = {"a133p": "h700"}
 # The themes, by their word in settings.txt (src/core/settings.c): the picker's items, in its order; CAROUSEL those
 # drawn from a folder of their own (scripts/build_theme.py), OPTIONAL those of them a build may leave out (each with
 # its --no-<word>; buildstamp.CAROUSEL).
@@ -79,6 +82,7 @@ def png(path, xrgb, w, h):
 
 def build_host(platform):
     """The menu's host build for the platform, without the sanitizers (a build step, not a test)."""
+    platform = BUILD_AS.get(platform, platform)
     bindir = os.path.join(OUT, platform, "bin")
     r = subprocess.run(["make", "-s", "-C", ROOT, f"PLATFORM={platform}", f"HOSTOUT={bindir}", "PP_VERSION=previews",
                         "SAN=", "host"], capture_output=True, text=True)
@@ -119,7 +123,7 @@ def render(menu, platform, size, theme):
         write(os.path.join(bat, "usb", "type"), "USB\n")
         write(os.path.join(bat, "usb", "online"), "0\n")
         write(os.path.join(bat, "ac", "online"), "0\n")
-        if platform == "h700":
+        if BUILD_AS.get(platform, platform) == "h700":
             bl = os.path.join(sysfs, "class", "backlight", "backlight")
             for name, value in (("max_brightness", 2499), ("brightness", 1249), ("bl_power", 0)):
                 write(os.path.join(bl, name), f"{value}\n")
@@ -133,7 +137,7 @@ def render(menu, platform, size, theme):
                "PP_FAKE_TIME": FAKE_TIME, "PP_CORES": cores, "PP_SYSFS": sysfs,
                "PP_DEVICE_TREE": os.path.join(run, "no-device-tree"), "PP_THEMES_DIR": THEMES_DIR,
                "PP_RETROARCH": "/nonexistent", "pp_rotate": "0", "pp_screen": size}
-        if platform == "h700":
+        if BUILD_AS.get(platform, platform) == "h700":
             env["PP_FAKE_LID"] = os.path.join(tmp, "lid")
         r = subprocess.run([menu], env=env, cwd=run, capture_output=True, text=True, timeout=60)
         frame = os.path.join(frames, "home.fb")

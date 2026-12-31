@@ -26,7 +26,7 @@
 #       (tests/check_frontend.py).
 #
 # Environment: PAPERPLANE_BASE, the PaperPlane checkout (default ../paperplane beside this one).
-# PLATFORM (Makefile): rk3326 (the default; the A10 Mini V4 and the R36S, out/frontend-rk3326) or h700
+# PLATFORM (Makefile): rk3326 (the default; the A10 Mini V4 and the R36S, out/frontend-rk3326), a133p (the TrimUI Brick, out/frontend-a133p) or h700
 # (out/frontend-h700; with DEVICE=rg34xx out/frontend-h700-rg34xx, the same files with the RG34XX's GAMES README;
 # DEVICE=rg40xxh: the RG40XXH's GAMES README and retroarch.cfg buttons and sticks; the other models, rg35xx-plus,
 # rg35xx-sp, rg40xxv, rgcubexx, rg35xx-h, rg35xx-pro, rg34xx-sp and rg28xx, the same way with their values in
@@ -56,11 +56,18 @@ h700)
 	dev=out/device-h700 ra=out/h700-retroarch cores=out/h700-cores
 	folder=out/frontend-h700${DEVICE:+-$DEVICE}
 	;;
+a133p) # the menu and its media helper are the H700's builds, for the same Cortex-A53
+	dev=out/device-h700 ra=out/a133p-retroarch cores=out/a133p-cores
+	[ -z "${DEVICE:-}" ] || { echo "frontend.sh: DEVICE goes with PLATFORM=h700" >&2; exit 2; }
+	folder=out/frontend-a133p
+	;;
 *)
-	echo "frontend.sh: PLATFORM must be rk3326 (the A10 Mini V4 and the R36S) or h700" >&2
+	echo "frontend.sh: PLATFORM must be rk3326 (the A10 Mini V4 and the R36S), h700 or a133p" >&2
 	exit 2
 	;;
 esac
+media=$CHIP
+[ "$CHIP" != a133p ] || media=h700
 case $1 in
 build)
 	[ $# -eq 2 ] || usage
@@ -86,7 +93,7 @@ build)
 	full)
 		sh scripts/fetch_sources.sh
 		PLATFORM=$CHIP sh scripts/build_menu.sh
-		PLATFORM=$CHIP sh scripts/build_media.sh
+		PLATFORM=$media sh scripts/build_media.sh
 		python3 -I scripts/stage_packages.py --platform "$CHIP"
 		CHIP=$CHIP sh scripts/make_ra_defaults.sh
 		python3 -I scripts/stage_assets.py

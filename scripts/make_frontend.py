@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Assembles a chip's frontend folder for PaperPlane's image builder. Run with:
-python3 -I scripts/make_frontend.py [--platform rk3326|h700] [--device NAME]
+python3 -I scripts/make_frontend.py [--platform rk3326|h700|a133p] [--device NAME]
 
 The builder takes a release zip and an overlay. The zip, with fixed dates so that the same binaries give the same zip:
 the menu, the media helper, the theme converter (bin/ppthemec) , the scraper (bin/pp-scrape) and RetroAchievements' helper (bin/pp-raproxy), the RomM downloader (bin/pp-romm; all static), RetroArch and its retroarch-defaults.cfg, the cores of the chip's systems
@@ -15,6 +15,7 @@ out/ by scripts/stage_packages.py and checked here against PaperPlane's locks.
 
   --platform rk3326  the A10 Mini V4 and the R36S (one folder for both), out/frontend-rk3326. The default.
   --platform h700    the H700 handhelds, out/frontend-h700.
+  --platform a133p   the TrimUI Brick, out/frontend-a133p.
   --device rg34xx    with --platform h700: out/frontend-h700-rg34xx, the same files with GAMES's README rendered with
                      the RG34XX's values (frontend/chips/h700.json devices.rg34xx).
   --device rg40xxh   with --platform h700: out/frontend-h700-rg40xxh, with the RG40XXH's values (devices.rg40xxh:
@@ -123,15 +124,15 @@ def slang_presets(name):
     return {f"{name}/{n}.slangp": f'#reference "../shaders/{p}.slangp"\n'.encode() for n, p in found.items()}
 
 
-def shader_files():
-    """{zip name: source path} of SHADER_DIR's files, in name order."""
+def shader_files(folder=SHADER_DIR):
+    """{zip name: source path} of a folder's shader files, in name order: SHADER_DIR's, or a chip's own."""
     files = {}
-    for d, _, names in sorted(os.walk(os.path.join(ROOT, SHADER_DIR))):
+    for d, _, names in sorted(os.walk(os.path.join(ROOT, folder))):
         for n in sorted(names):
             if n in buildstamp.SKIP:  # the host's own files
                 continue
-            rel = os.path.relpath(os.path.join(d, n), os.path.join(ROOT, SHADER_DIR))
-            files["shaders/" + rel.replace(os.sep, "/")] = os.path.join(SHADER_DIR, rel)
+            rel = os.path.relpath(os.path.join(d, n), os.path.join(ROOT, folder))
+            files["shaders/" + rel.replace(os.sep, "/")] = os.path.join(folder, rel)
     return files
 
 
@@ -209,6 +210,25 @@ CHIPS = {
                                   "model": "RG34XX SP"},
                     "rg28xx": {"out": "out/frontend-h700-rg28xx",
                                "model": "RG28XX"}},
+    },
+    # One menu binary for every chip, and the H700's media helper: the same Cortex-A53. "shaders": beside
+    # SHADER_DIR's, RetroArch's Vulkan driver's (slang_presets).
+    "a133p": {
+        "out": "out/frontend-a133p", "zip": "paperplane-menu-a133p.zip",
+        "binary": "out/device-h700/pp-menu", "media": "out/device-h700/pp-media", "themec": "out/device-h700/ppthemec",
+        "scrape": "out/device-h700/pp-scrape",
+        "raproxy": "out/device-h700/pp-raproxy",
+        "romm": "out/device-h700/pp-romm",
+        "retroarch": "out/a133p-retroarch", "cores": "out/a133p-cores",
+        "overlay": "frontend/a133p/overlay", "shaders": "frontend/a133p/shaders",
+        "headers": ["src/chip/mainline/kernel_mainline.h"],
+        "build": {"menu": "sh scripts/build_menu.sh", "media": "PLATFORM=h700 sh scripts/build_media.sh",
+                  "packages": "python3 -I scripts/stage_packages.py --platform a133p"},
+        "status": "Host-checked only: this exact build has not been booted. {model}: the menu, RetroArch and {cores} "
+                  "cores; needs a PaperPlane image with its library set, the PowerVR driver and its modules. Some cores "
+                  "are non-commercial (NONCOMMERCIAL.txt).",
+        "model": "TrimUI Brick",
+        "devices": {},
     },
 }
 # bin/ppthemec: the theme converter (tools/themec), for community themes (/frontend/paperplane/bin/ppthemec).
@@ -394,6 +414,8 @@ def pack(chip, args, cfg=None, pins=None):
              "bin/pp-scrape": c["scrape"], "bin/pp-raproxy": c["raproxy"], "bin/pp-romm": c["romm"]}
     files.update({"cores/" + n: os.path.join(c["cores"], n) for n in cores})
     files.update(shader_files())
+    if c.get("shaders"):
+        files.update(shader_files(c["shaders"]))
     if not args.no_assets:
         top = os.path.join(ROOT, "out", "assets")
         if not os.path.isdir(top):
@@ -412,6 +434,9 @@ def pack(chip, args, cfg=None, pins=None):
     nc_parts = [NONCOMMERCIAL_CORES[n] for n in cores if n in NONCOMMERCIAL_CORES] + [NONCOMMERCIAL_THEMES[t] for t in themes
                                                                                         if t in NONCOMMERCIAL_THEMES]
     made = core_presets(cores)  # written into the zip here
+    if c.get("shaders"):
+        for n in cores:
+            made.update(slang_presets(stage_packages.CORE_LIBRARY_NAME[n]))
     if nc_parts:
         made[NONCOMMERCIAL_NOTE] = noncommercial_note(nc_parts).encode()
     # The layout check's strings for the converter on the device (ppthemec --strings): every system's name and the

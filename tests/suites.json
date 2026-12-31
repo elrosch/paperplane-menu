@@ -359,6 +359,30 @@
    "limit": 120
   },
   {
+   "name": "test_a133p_package",
+   "argv": [
+    "python3",
+    "-I",
+    "tests/test_a133p_package.py"
+   ],
+   "env": {
+    "PAPERPLANE_BASE": "{base}"
+   },
+   "tier": "fast",
+   "unittest": true,
+   "layer": "behaviour",
+   "limit": 180,
+   "uses": [
+    "h700-media",
+    "h700-packages",
+    "h700-ra-defaults",
+    "assets",
+    "h700-frontends",
+    "rk3326-frontend",
+    "library-trees"
+   ]
+  },
+  {
    "name": "test_h700_package",
    "argv": [
     "python3",

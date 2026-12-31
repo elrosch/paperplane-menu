@@ -16,7 +16,7 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CHIPS = ("rk3326", "h700")  # Makefile PLATFORM rk3326; h700
+CHIPS = ("rk3326", "h700", "a133p")  # Makefile PLATFORM rk3326; h700, whose build the a133p takes
 
 
 def _read(rel):
@@ -27,6 +27,7 @@ def _read(rel):
 def chip_systems(chip):
     """src/core/systems.h's PP_SYSTEMS_<CHIP>(X): its X(<key>) items, continuation lines included."""
     text = _read(os.path.join("src", "core", "systems.h")).replace("\\\n", " ")
+    chip = {"a133p": "h700"}.get(chip, chip)  # no list of its own: every chip's is the same one
     m = re.search(r"^#define PP_SYSTEMS_%s\(X\)(.*)$" % chip.upper(), text, re.M)
     if not m:
         raise SystemExit(f"src/core/systems.h: no list for chip {chip}")
