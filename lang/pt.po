@@ -2317,6 +2317,11 @@ msgstr "Falha ao iniciar o ppwifi. Veja PaperPlane/logs."
 msgid "Wi-Fi error. Restart to use Wi-Fi"
 msgstr "Erro no Wi-Fi. Reinicie para usar o Wi-Fi"
 
+#: src/features/bt_screen.c
+#: src/features/wifi_screen.c
+msgid "Firmware files needed. See PaperPlane/firmware"
+msgstr "Falta o firmware. Veja PaperPlane/firmware"
+
 #: src/features/wifi_screen.c
 msgid "Already connected"
 msgstr "Já conectado"

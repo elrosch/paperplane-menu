@@ -247,6 +247,13 @@ int pp_wifi_parse_networks(const char *scan, size_t scan_len, const char *saved,
 
 static const char *run_dir(void) { return pp_env("PP_PPWIFI_RUN", "/run/ppwifi"); }
 
+int pp_radio_firmware_missing(void)
+{
+	char path[256];
+	snprintf(path, sizeof path, "%s/error", pp_env("PP_PPFW_RUN", "/run/ppfw"));
+	return access(path, F_OK) == 0;
+}
+
 int pp_wifi_available(void)
 {
 	if (!pp_cap.wifi) return 0; /* a device without Wi-Fi (device_facts.h PP_CAP_WIFI): the same, whatever the image holds */

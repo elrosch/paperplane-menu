@@ -33,6 +33,19 @@ void test_wifi_parse(void)
 	CHECK_EQ(w.wifi, WIFI_STUCK); CHECK_EQ(pp_wifi_icon_for(&w), ICON_NONE);
 	memset(&w, 0, sizeof w); /* no file: Wi-Fi not used this boot */
 	CHECK_EQ(pp_wifi_icon_for(&w), ICON_NONE);
+	/* No firmware for the radio: ppfw left its reason. */
+	char dir[] = "/tmp/pp-ppfw-XXXXXX", file[64];
+	CHECK(mkdtemp(dir) != NULL);
+	setenv("PP_PPFW_RUN", dir, 1);
+	CHECK_EQ(pp_radio_firmware_missing(), 0);
+	snprintf(file, sizeof file, "%s/error", dir);
+	FILE *fh = fopen(file, "w");
+	CHECK(fh != NULL);
+	if (fh) fclose(fh);
+	CHECK_EQ(pp_radio_firmware_missing(), 1);
+	unlink(file);
+	rmdir(dir);
+	unsetenv("PP_PPFW_RUN");
 	t = "wifi=bogus\nscan_count=12x\nconnect=maybe\n=x\nnoequals\n";
 	pp_wifi_parse_summary(t, strlen(t), &w);
 	CHECK_EQ(w.wifi, WIFI_OFF); CHECK_EQ(w.scan_count, 0); CHECK_EQ(w.connect, CONN_IDLE);

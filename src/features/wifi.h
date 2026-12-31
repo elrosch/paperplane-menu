@@ -122,4 +122,8 @@ int pp_ssh_read(void);
  * Wi-Fi is on too). Does not wait. Returns 0 if it started. */
 int pp_ssh_set(int on);
 
+/* The radio's firmware is in no image of this device, and the last start of Wi-Fi or Bluetooth found it nowhere (ppfw's
+ * run/ppfw/error, on tmpfs). PaperPlane/firmware/README.txt on GAMES says what to do then. */
+int pp_radio_firmware_missing(void);
+
 #endif
