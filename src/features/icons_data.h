@@ -18,6 +18,8 @@
 #define PP_ICON_COUNT 33
 #elif defined(PP_CHIP_H700)
 #define PP_ICON_COUNT 33
+#elif defined(PP_CHIP_A133P)
+#define PP_ICON_COUNT 33
 #endif
 
 struct pp_icon_rle { const char *key; const uint8_t *rle; unsigned len; };
