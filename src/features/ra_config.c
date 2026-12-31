@@ -19,6 +19,23 @@ int pp_ra_append_chain(char *out, size_t len, int saved, const char *saved_cfg, 
 	return n;
 }
 
+int pp_ra_cfg_bool(const char *text, const char *key)
+{
+	const size_t n = strlen(key);
+	int found = -1;
+	for (const char *p = text; p; p = strchr(p, '\n')) {
+		p += *p == '\n';
+		const char *q = p + strspn(p, " \t");
+		if (strncmp(q, key, n)) continue;
+		q += n;
+		q += strspn(q, " \t");
+		if (*q != '=') continue;
+		q += 1 + strspn(q + 1, " \t\"");
+		found = !strncmp(q, "true", 4) || *q == '1';
+	}
+	return found;
+}
+
 int pp_ra_saved_line(const char *line, const char *path)
 {
 	static const char tag[] = "PP_CONFIG_SAVED ";

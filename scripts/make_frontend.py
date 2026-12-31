@@ -136,6 +136,12 @@ def shader_files(folder=SHADER_DIR):
     return files
 
 
+def bezel_files(folder):
+    """{zip name: source path} of a chip's frames around the Game Boy systems' pictures (its README.txt)."""
+    return {"bezels/" + n: os.path.join(folder, n) for n in sorted(os.listdir(os.path.join(ROOT, folder)))
+            if n not in buildstamp.SKIP}
+
+
 def core_presets(cores):
     """{zip name: text} of each core's shader preset (SHADER_PRESET), in the cores' order."""
     missing = [c for c in cores if c not in stage_packages.CORE_LIBRARY_NAME]
@@ -221,6 +227,7 @@ CHIPS = {
         "romm": "out/device-h700/pp-romm",
         "retroarch": "out/a133p-retroarch", "cores": "out/a133p-cores",
         "overlay": "frontend/a133p/overlay", "shaders": "frontend/a133p/shaders",
+        "bezels": "frontend/a133p/bezels",
         "headers": ["src/chip/mainline/kernel_mainline.h"],
         "build": {"menu": "sh scripts/build_menu.sh", "media": "PLATFORM=h700 sh scripts/build_media.sh",
                   "packages": "python3 -I scripts/stage_packages.py --platform a133p"},
@@ -416,6 +423,8 @@ def pack(chip, args, cfg=None, pins=None):
     files.update(shader_files())
     if c.get("shaders"):
         files.update(shader_files(c["shaders"]))
+    if c.get("bezels"):
+        files.update(bezel_files(c["bezels"]))
     if not args.no_assets:
         top = os.path.join(ROOT, "out", "assets")
         if not os.path.isdir(top):

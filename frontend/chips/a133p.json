@@ -10,7 +10,11 @@
       "# CRT Royale's look for the TV consoles and the arcade, an LCD's grid for the Game Boys, sharp-bilinear for the",
       "# rest. RetroArch finds the root's preset for the core, <core name>/<core name>.slangp beside this file; a preset",
       "# saved on GAMES (rgui_config_directory) is found first. RetroArch's menu lists shaders/, the originals of the light",
-      "# versions in shaders/originals."
+      "# versions in shaders/originals.",
+      "# A frame round the picture of the Game Boy, Game Boy Color and Game Boy Advance games (bezels/, the menu names the",
+      "# system's at each launch). On here, so that Display Overlay turned off and saved in RetroArch's menu differs from",
+      "# this file and is kept.",
+      "input_overlay_enable = \"true\""
     ],
     "header": [
       "# PaperPlane: RetroArch settings for the TrimUI Brick (chip a133p). On the read-only root. The H700's file with this",

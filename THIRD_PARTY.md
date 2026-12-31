@@ -124,6 +124,14 @@ stay on that user's card. None of them is part of PaperPlane, its images or its 
 | Standalone PPSSPP's files (`ppsspp/assets`): UI atlases and pictures, shaders, sounds, themes | GPL-2.0-or-later | https://github.com/hrydgard/ppsspp |
 | Fonts in standalone PPSSPP's files: Roboto, Inconsolata | Apache-2.0 (Roboto), OFL-1.1 (Inconsolata) | https://github.com/hrydgard/ppsspp |
 
+## The Game Boys' frames
+
+On the A133P only (frontend/a133p/bezels, unchanged; its README.txt says which is whose).
+
+| What | License | From |
+| --- | --- | --- |
+| Perfect DMG-EX, GBC and GBA (no grid), by mugwomp93, from KNULLI's bezel set | CC-BY-SA-4.0 | https://github.com/chrizzo-hb/knulli-bezels |
+
 ## Art Book Next theme
 
 | Component | Licence | Source |

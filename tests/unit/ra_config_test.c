@@ -23,5 +23,10 @@ void test_ra_config(void)
 	CHECK_EQ(pp_ra_saved_line("PP_CONFIG_SAVED /mnt/games/PaperPlane/retroarch.cfg.bak\n", "/mnt/games/PaperPlane/retroarch.cfg"), 0);
 	CHECK_EQ(pp_ra_saved_line("PP_CONFIG_SAVED /tmp/other.cfg\n", "/mnt/games/PaperPlane/retroarch.cfg"), 0);
 	CHECK_EQ(pp_ra_saved_line("[Config] PP_CONFIG_SAVED /mnt/games/PaperPlane/retroarch.cfg\n", "/mnt/games/PaperPlane/retroarch.cfg"), 0);
+	CHECK_EQ(pp_ra_cfg_bool("", "a"), -1);
+	CHECK_EQ(pp_ra_cfg_bool("input_overlay_enable = \"false\"\n", "input_overlay_enable"), 0);
+	CHECK_EQ(pp_ra_cfg_bool("x = \"1\"\ninput_overlay_enable = \"true\"", "input_overlay_enable"), 1);
+	CHECK_EQ(pp_ra_cfg_bool("input_overlay_enable_autopreferred = \"true\"\n# input_overlay_enable = \"true\"\n", "input_overlay_enable"), -1);
+	CHECK_EQ(pp_ra_cfg_bool("a=true\n\ta = false\n", "a"), 0);
 	CHECK_EQ(pp_ra_saved_line("PP_TIMING ra_main 1\n", "/mnt/games/PaperPlane/retroarch.cfg"), 0);
 }

@@ -2062,9 +2062,52 @@ static char **game_environment(void)
 static const char *ra_cfg_path(void) { return pp_env("PP_RETROARCH_CFG", "/frontend/paperplane/retroarch.cfg"); }
 
 /* req NULL: RetroArch's own menu with no game (--menu). Built before fork, as the environment. */
+/* A RetroArch settings file on the card says whether overlays are drawn: 1, 0, or -1 (pp_ra_cfg_bool). */
+static int overlay_word(const char *path)
+{
+	static char text[32768];
+	FILE *f = fopen(path, "re");
+	if (!f) return -1;
+	const size_t n = fread(text, 1, sizeof text - 1, f);
+	fclose(f);
+	text[n] = 0;
+	return pp_ra_cfg_bool(text, "input_overlay_enable");
+}
+
+/* The frame around a Game Boy system's picture (frontend/a133p/bezels), for the size on screen, or NULL: none drawn for
+ * it, or RetroArch's Display Overlay was turned off for this game, its folder, its core, or everywhere. It is then left out
+ * whole, so the picture fills the screen as without it, not only the space inside the frame. */
+static const char *bezel_cfg(const struct pp_launch_req *req, const char *core, const char *saved)
+{
+	static char path[300];
+	if (!req || !req->sys) return NULL;
+	snprintf(path, sizeof path, "%s/%s-%dx%d.cfg", pp_env("PP_BEZELS_DIR", "/frontend/paperplane/bezels"), req->sys->folder,
+	         pp_screen.w, pp_screen.h);
+	if (access(path, R_OK)) return NULL;
+	const char *base = strrchr(core, '/');
+	const char *name = pp_core_name(base ? base + 1 : core);
+	char dir[600], game[256], own[1200];
+	snprintf(dir, sizeof dir, "%s", req->rom);
+	char *slash = strrchr(dir, '/');
+	snprintf(game, sizeof game, "%s", slash ? slash + 1 : dir);
+	if (slash) *slash = 0;
+	char *dot = strrchr(game, '.');
+	if (dot) *dot = 0;
+	slash = strrchr(dir, '/');
+	const char *const names[] = { game, slash ? slash + 1 : dir, name };
+	int on = -1;
+	for (int i = 0; i < 3 && on < 0 && *name; i++) {
+		snprintf(own, sizeof own, "%s/PaperPlane/retroarch/config/%s/%s.cfg", pp_games_root(), name, names[i]);
+		on = overlay_word(own);
+	}
+	if (on < 0 && atomic_load(&pp_startup.ra_saved)) on = overlay_word(saved);
+	pp_log_event("bezel", "file=%s on=%d", strrchr(path, '/') + 1, on != 0);
+	return on == 0 ? NULL : path;
+}
+
 static pid_t spawn_game(const struct pp_launch_req *req, const char *core, const char *runtime_cfg)
 {
-	char append[2400], saved[600], user[600];
+	char append[2800], saved[600], user[600];
 	const char *ra = pp_env("PP_RETROARCH", "/frontend/paperplane/retroarch");
 	const char *cfg = ra_cfg_path();
 	/* RetroArch reads several append files separated by '|', in order (ra_config.h). The saved
@@ -2072,7 +2115,9 @@ static pid_t spawn_game(const struct pp_launch_req *req, const char *core, const
 	 * on the card is looked at here, and with no saved settings the list is as before. */
 	pp_ra_saved_cfg_path(saved, sizeof saved);
 	snprintf(user, sizeof user, "%s/PaperPlane/retroarch-append.cfg", pp_games_root());
-	if (pp_ra_append_chain(append, sizeof append, atomic_load(&pp_startup.ra_saved), saved,
+	const char *bezel = bezel_cfg(req, core, saved);
+	const int first = bezel ? snprintf(append, 310, "%s|", bezel) : 0;
+	if (pp_ra_append_chain(append + first, sizeof append - (size_t)first, atomic_load(&pp_startup.ra_saved), saved,
 	                       pp_env("PP_RETROARCH_PROTECTED", "/frontend/paperplane/retroarch-protected.cfg"),
 	                       runtime_cfg, user) < 0)
 		snprintf(append, sizeof append, "%s", user);

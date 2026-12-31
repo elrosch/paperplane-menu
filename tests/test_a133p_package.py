@@ -42,6 +42,22 @@ class A133P(unittest.TestCase):
                 name = text.decode().split('"')[1]
                 self.assertIn(name[len("../"):], have, arc)
 
+    def test_the_game_boys_frames(self):
+        """Each has its picture at the panel's size with a hole in it, its overlay and its settings, and their origin is
+        named."""
+        files = make_frontend.bezel_files(make_frontend.CHIPS["a133p"]["bezels"])
+        self.assertIn("bezels/README.txt", files)
+        for system in ("gb", "gbc", "gba"):
+            base = f"bezels/{system}-1024x768"
+            with open(os.path.join(make_frontend.ROOT, files[base + ".png"]), "rb") as fh:
+                head = fh.read(33)
+            self.assertEqual((int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")), (1024, 768))
+            self.assertEqual(head[25], 6)  # with transparency
+            with open(os.path.join(make_frontend.ROOT, files[base + ".cfg"])) as fh:
+                self.assertIn(f'input_overlay = "/frontend/paperplane/{base}.ovl"', fh.read())
+            with open(os.path.join(make_frontend.ROOT, files[base + ".ovl"])) as fh:
+                self.assertIn(f'overlay0_overlay = "{system}-1024x768.png"', fh.read())
+
     def test_its_screen(self):
         self.assertEqual(build_previews.sizes_of("a133p"), ["1024x768"])
         self.assertEqual(build_theme.SIZES["a133p"], [(1024, 768)])
