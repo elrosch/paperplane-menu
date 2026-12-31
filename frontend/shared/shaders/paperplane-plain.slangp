@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
-# PaperPlane: the picture without a shader on RetroArch's Vulkan driver (the A133P): a copy at the game's size, then the
-# viewport, by RetroArch's own Bilinear Filtering setting. Its stock chain, one pass, flickers on the Brick's GPU.
-shaders = 2
-shader0 = slang/plain.slang
-filter_linear0 = false
-scale_type0 = source
-scale0 = 1.0
-shader1 = slang/plain.slang
