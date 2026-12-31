@@ -58,7 +58,7 @@ VERSION_PREFIX = b"pp-version="  # src/core/version.h PP_VERSION_PREFIX
 # packs (PaperPlane's tools/locks.py HOST_FILES, the same name).
 SKIP = (".DS_Store",)
 SKIP_DIRS = ("__pycache__",)
-CHIPS = ("rk3326", "h700")
+CHIPS = ("rk3326", "h700", "a133p")
 # The menu's own sources: every program built from src/ takes all of it, with the Makefile.
 SRC = ["src", "Makefile"]
 
@@ -81,8 +81,7 @@ def _outputs():
         "assets": {"paths": ["out/assets"], "inputs": ["scripts/stage_assets.py"], "pins": ["retroarch_assets"],
                    "build": "sh scripts/fetch_sources.sh && python3 -I scripts/stage_assets.py"},
     }
-    for chip, dev, a53, ra in (("rk3326", "out/device", "", "out/retroarch"),
-                               ("h700", "out/device-h700", "-a53", "out/h700-retroarch")):
+    for chip, dev, a53 in (("rk3326", "out/device", ""), ("h700", "out/device-h700", "-a53")):
         media = f"sh scripts/fetch_sources.sh && PLATFORM={chip} sh scripts/build_media.sh"
         for lib in ("ffmpeg", "tinyalsa"):
             out[f"{lib}-{chip}"] = {"paths": [f"out/{lib}{a53}"], "inputs": ["scripts/build_media_inner.sh"],
@@ -92,6 +91,7 @@ def _outputs():
             "inputs": SRC + ["third_party/lz4", "scripts/build_media.sh", "scripts/build_media_inner.sh", "scripts/sdk_env.sh"],
             "sdk": ("musl", "media"), "pins": ["ffmpeg", "tinyalsa"], "deps": [f"ffmpeg-{chip}", f"tinyalsa-{chip}"],
             "env": {"PLATFORM": chip}, "version": True, "build": media}
+    for chip, ra in (("rk3326", "out/retroarch"), ("h700", "out/h700-retroarch"), ("a133p", "out/a133p-retroarch")):
         # RetroArch saves its settings with null video and sound here, so PaperPlane's Mesa is not an input.
         out[f"ra-defaults-{chip}"] = {
             "paths": [f"{ra}/retroarch-defaults.cfg"],
@@ -354,8 +354,9 @@ def done(name):
 
 
 def frontend_outputs(chip, no_assets=False):
-    """The outputs a chip's frontend packs, in the order they are built."""
-    return ["menu", f"media-{chip}"] + ([] if no_assets else ["assets"]) + [f"ra-defaults-{chip}", f"previews-{chip}"]
+    """The outputs a chip's frontend packs, in the order they are built. The A133P has the H700's media helper, the
+    build for the same Cortex-A53."""
+    return ["menu", f"media-{'h700' if chip == 'a133p' else chip}"] + ([] if no_assets else ["assets"]) + [f"ra-defaults-{chip}", f"previews-{chip}"]
 
 
 def ensure(chip, without=(), run=subprocess.run):

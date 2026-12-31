@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""PLATFORM=a133p's frontend folder (the TrimUI Brick): what it takes from where. Nothing is built or packed here.
+
+  PAPERPLANE_BASE=/path/to/paperplane python3 -I tests/test_a133p_package.py"""
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE = os.environ.get("PAPERPLANE_BASE")
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import build_previews  # noqa: E402
+import build_theme  # noqa: E402
+import buildstamp  # noqa: E402
+import make_frontend  # noqa: E402
+import stage_packages  # noqa: E402
+
+
+class A133P(unittest.TestCase):
+    def test_every_core_but_the_two_it_leaves_out(self):
+        self.assertEqual([c for c in stage_packages.cores_of("h700") if c not in stage_packages.cores_of("a133p")],
+                         list(stage_packages.LEFT_OUT["a133p"]))
+
+    def test_no_standalone_emulator(self):
+        self.assertEqual(stage_packages.standalone_archives("a133p"), [])
+        self.assertEqual([t for _p, t, _o in stage_packages.wanted("a133p") if t.startswith("ppsspp-standalone")], [])
+        self.assertTrue(stage_packages.standalone_archives("h700"))
+
+    def test_the_menu_and_its_media_helper_are_the_h700s(self):
+        a, h = make_frontend.CHIPS["a133p"], make_frontend.CHIPS["h700"]
+        for key in ("binary", "media", "themec", "scrape", "raproxy"):
+            self.assertEqual(a[key], h[key], key)
+        self.assertEqual(buildstamp.frontend_outputs("a133p"), ["menu", "media-h700", "assets", "ra-defaults-a133p", "previews-a133p"])
+
+    def test_the_vulkan_driver_has_slang_presets(self):
+        self.assertTrue(make_frontend.CHIPS["a133p"]["slang"])
+
+    def test_its_screen(self):
+        self.assertEqual(build_previews.sizes_of("a133p"), ["1024x768"])
+        self.assertEqual(build_theme.SIZES["a133p"], [(1024, 768)])
+
+    @unittest.skipUnless(BASE, "PAPERPLANE_BASE is not set")
+    def test_every_package_has_a_build_for_the_chip(self):
+        pkg = stage_packages.pkg()
+        for _path, target, output in stage_packages.wanted("a133p"):
+            build = pkg.load(target, BASE)["build"]
+            self.assertIn("a133p", build["chips"], target)
+            self.assertIn(output, build["outputs"], target)
+
+
+if __name__ == "__main__":
+    unittest.main()

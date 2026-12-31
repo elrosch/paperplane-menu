@@ -8,6 +8,7 @@
 # file. scripts/frontend.sh calls it after scripts/stage_packages.py (RetroArch from PaperPlane's build cache).
 #   CHIP=rk3326  out/retroarch (the default)
 #   CHIP=h700    out/h700-retroarch
+#   CHIP=a133p   out/a133p-retroarch
 # The file gets its stamp (scripts/buildstamp.py): what it was made from, checked before it is packed.
 # Environment: PAPERPLANE_BASE, MESA_TARBALL, GLVND_DIR, GL_BUILD_DIR (scripts/trixie_env.sh), RA_DIR (the build's
 # folder: retroarch in, the defaults file out).
@@ -18,7 +19,8 @@ CHIP=${CHIP:-rk3326}
 case $CHIP in
   rk3326) RA_DIR=${RA_DIR:-out/retroarch} ;;
   h700) RA_DIR=${RA_DIR:-out/h700-retroarch} ;;
-  *) echo "make_ra_defaults.sh: CHIP must be rk3326 or h700" >&2; exit 2 ;;
+  a133p) RA_DIR=${RA_DIR:-out/a133p-retroarch} ;;
+  *) echo "make_ra_defaults.sh: CHIP must be rk3326, h700 or a133p" >&2; exit 2 ;;
 esac
 CFG=$(python3 -I scripts/render_frontend.py --platform "$CHIP")/overlay/frontend/paperplane/retroarch.cfg
 [ -f "$RA_DIR/retroarch" ] || { echo "no $RA_DIR/retroarch: python3 -I scripts/stage_packages.py --platform $CHIP"; exit 1; }
@@ -26,7 +28,7 @@ mesa_ready >/dev/null
 sdk_image glibc retroarch >/dev/null
 # The chip's own folder gets the stamp; another RA_DIR is a test's.
 stamp=
-case $CHIP:$RA_DIR in rk3326:out/retroarch | h700:out/h700-retroarch) stamp=ra-defaults-$CHIP ;; esac
+case $CHIP:$RA_DIR in rk3326:out/retroarch | h700:out/h700-retroarch | a133p:out/a133p-retroarch) stamp=ra-defaults-$CHIP ;; esac
 [ -z "$stamp" ] || PAPERPLANE_BASE=$BASE python3 -I scripts/buildstamp.py start "$stamp"
 docker run --rm --name "pp-menu-ra-defaults-$CHIP-$$" --platform linux/arm64 --pull=never --network none \
   -e TZ=UTC -e LC_ALL=C -e CHIP="$CHIP" \
