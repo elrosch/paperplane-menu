@@ -39,6 +39,10 @@ struct pp_settings {
 	int side_switch;      /* "Side switch": enum pp_side_switch, on a device with one (side_switch.h): mute by default */
 	int night_warmth;     /* "Night warmth": 1..PP_NIGHT_WARMTH_MAX, how warm night mode's picture is */
 	int night_brightness; /* 1..10: the brightness while night mode is on, 2 by default */
+	int lights;           /* "Lights": enum pp_lights_mode, on a device with button lights (lights.h): off by default */
+	int light_colour;     /* "Light colour": 0 white, 1..36 a hue every 10 degrees */
+	int light_level;      /* "Light brightness": 1..10 */
+	int light_cheevo;     /* "Achievement effect": 1 (the default) an unlock plays it, with the lights off too */
 	int screen_off_s;     /* 0 is never; 5 m by default */
 	int sleep_after_s;    /* after the screen went off by screen_off_s: 0 at once, 1 m (the default), 5 m or 15 m. A
 	                         Power tap or the lid sleeps at once */
@@ -147,7 +151,9 @@ int pp_settings_parse(struct pp_settings *s, const char *text, size_t len);
 /* Single system mode adds focus (off | a system's folder): a file without it has Off. */
 /* Show menu controls adds menu_controls (on | off): a file without it has On. */
 /* Tap to power adds tap_to_power (on | off): a file without it has On. */
-/* Night mode adds side_switch (mute | night | both), night_warmth (1 to 10) and night_brightness (1 to 10), each written
+/* The button lights (lights.h) add lights (off | colour | breathing | rainbow | ambient), light_colour (0 white, or 1 to
+ * 36), light_level (1 to 10) and light_cheevo (0 or 1), each written only when it is not its default.
+ * Night mode adds side_switch (mute | night | both), night_warmth (1 to 10) and night_brightness (1 to 10), each written
  * once it is not the default. */
 /* Preview video delay adds video_delay_ms (500 to 10000) and Game picture adds game_picture (gamepic.h gp_words), each
  * written once it is not the default. */
@@ -168,6 +174,7 @@ enum pp_setting_id {
 	SET_BUTTON_SOUNDS, SET_DIAG_LOGS, SET_LANGUAGE, SET_SCREENSAVER_SOUND, SET_SCREENSAVER, SET_GAME_LIST, SET_UPDATE_CHANNEL,
 	SET_FOCUS, SET_MENU_CONTROLS, SET_TAP_TO_POWER, SET_VIDEO_DELAY, SET_GAME_PICTURE,
 	SET_SIDE_SWITCH, SET_NIGHT_WARMTH, SET_SEARCH_BUTTON,
+	SET_LIGHTS, SET_LIGHT_COLOUR, SET_LIGHT_LEVEL, SET_LIGHT_CHEEVO,
 	SET_EMULATOR, /* on the Emulators page, one a system: SET_EMULATOR + k is pp_emu_system(k)'s */
 	SET_COUNT = SET_EMULATOR + PP_EMU_SYSTEMS
 };

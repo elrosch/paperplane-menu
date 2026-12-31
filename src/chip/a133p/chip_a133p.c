@@ -31,6 +31,7 @@ const struct pp_chip pp_chip_a133p = {
 	.sleep_tests = 0,
 	.hdmi = 0,
 	.bluetooth = 1,
+	.lights = "leds_sun50i_a100",
 	.sound_lead_ms = 60,
 	.rot180_env = NULL,
 	.bat_capacity = "battery/capacity", .bat_status = "battery/status", .bat_voltage = "battery/voltage_now",

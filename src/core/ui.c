@@ -8,6 +8,7 @@
 #include <strings.h>
 
 #include "side_switch.h"
+#include "lights.h"
 #include "carousel.h"
 #include "covers.h"
 #include "cellfont.h"
@@ -145,6 +146,9 @@
 #define HINT_SIDE_SWITCH      N_("What the switch on the side does")
 #define HINT_NIGHT_WARMTH     N_("Night mode keeps its own Brightness")
 #define HINT_NEEDS_NIGHT      N_("Needs Night mode on Side switch")
+#define HINT_AMBIENT          N_("Follows the colours on the screen")
+#define HINT_NEEDS_COLOUR     N_("Needs One colour or Breathing")
+#define HINT_CHEEVO           N_("When you unlock an achievement")
 #define HINT_ONE_SYSTEM       N_("Only shows this system's games")
 #define HINT_VIDEO            N_("Plays preview video when selecting games")
 #define HINT_CARD             N_("Enables 2nd SD slot for games")
@@ -248,9 +252,9 @@ static int title_fits(const char *what, int width)
 /* The Settings page's tabs, then General's submenus, pages of rows without the tab bar (their rows: g_tab_rows). A
  * submenu's name is its row's label in General and its title. */
 enum set_tab { TAB_GENERAL, TAB_APPEARANCE, TAB_NETWORK, TAB_HOTKEYS, TAB_APPS, TAB_COUNT,
-               PAGE_POWER = TAB_COUNT, PAGE_TIME, PAGE_EMULATORS, PAGE_COUNT };
+               PAGE_POWER = TAB_COUNT, PAGE_TIME, PAGE_EMULATORS, PAGE_LIGHTS, PAGE_COUNT };
 static const char *const g_tab_names[PAGE_COUNT] = { N_("General"), N_("Appearance"), N_("Network"), N_("Hotkeys"), N_("Apps"),
-                                                     N_("Power management"), N_("Time & language"), N_("Emulators") };
+                                                     N_("Power management"), N_("Time & language"), N_("Emulators"), N_("Button lights") };
 
 /* The clock's columns at its widest: 12:59 in the language's 12-hour forms (main.c update_clock), never fewer than
  * "12:59 pm". */
@@ -356,7 +360,7 @@ static int layout_check(char *why, size_t whylen)
 	static const char *const titles[] = { N_("Settings"), "Wi-Fi", N_("Files"), N_("File transfer"), N_("Update"), N_("About"),
 	                                      N_("Input test"), SW_TITLE, "Tailscale", "Syncthing", N_("Folders"), N_("Devices"),
 	                                      N_("Device ID"), N_("Web page"), PICK_TITLE, N_("Language"),
-	                                      "ScreenScraper", g_tab_names[PAGE_POWER], g_tab_names[PAGE_TIME], g_tab_names[PAGE_EMULATORS],
+	                                      "ScreenScraper", g_tab_names[PAGE_POWER], g_tab_names[PAGE_TIME], g_tab_names[PAGE_EMULATORS], g_tab_names[PAGE_LIGHTS],
 	                                      N_("Search") };
 	for (size_t i = 0; i < sizeof titles / sizeof titles[0]; i++)
 		PP_LAYOUT_RULE(title_fits(pp_tr(titles[i]), room), "a title does not fit the title bar");
@@ -538,7 +542,7 @@ static int settings_check(char *why, size_t whylen)
 	for (size_t i = 0; i < sizeof hints / sizeof hints[0]; i++)
 		PP_LAYOUT_RULE(pp_layout_cols_fit(pp_tr(hints[i]), FOOT_COLS - HINT_COLS), "Settings: a hint does not fit its line");
 	/* These in the smaller font where they need it (draw_settings), rather than all of Settings a step smaller. */
-	static const char *const what[] = { HINT_SIDE_SWITCH, HINT_NIGHT_WARMTH, HINT_NEEDS_NIGHT, HINT_RECENT, HINT_ONE_SYSTEM, HINT_VIDEO, HINT_NEEDS_VIDEO, HINT_CARD, HINT_TAP_TO_POWER,
+	static const char *const what[] = { HINT_SIDE_SWITCH, HINT_NIGHT_WARMTH, HINT_NEEDS_NIGHT, HINT_AMBIENT, HINT_NEEDS_COLOUR, HINT_CHEEVO, HINT_RECENT, HINT_ONE_SYSTEM, HINT_VIDEO, HINT_NEEDS_VIDEO, HINT_CARD, HINT_TAP_TO_POWER,
 	                                    HINT_PICO8, HINT_SEARCH };
 	for (size_t i = 0; i < sizeof what / sizeof what[0]; i++)
 		PP_LAYOUT_RULE(line_fits(pp_tr(what[i]), (FOOT_COLS - HINT_COLS) * BODY_CW), "Settings: a hint does not fit its line");
@@ -850,7 +854,7 @@ static const char *list_hints(const struct pp_system *sys)
 #define ROW_END (-1)
 #define ROWS_MAX 24 /* the longest tab's rows and its ROW_END: General */
 static const int g_tab_rows[PAGE_COUNT][ROWS_MAX] = {
-	{ SET_VOLUME, SET_BRIGHTNESS, SET_SIDE_SWITCH, SET_NIGHT_WARMTH, ROW_PAGE(PAGE_TIME), ROW_PAGE(PAGE_POWER), SET_BUTTON_SOUNDS, SET_SCREENSAVER, SET_SCREENSAVER_SOUND,
+	{ SET_VOLUME, SET_BRIGHTNESS, SET_SIDE_SWITCH, SET_NIGHT_WARMTH, ROW_PAGE(PAGE_LIGHTS), ROW_PAGE(PAGE_TIME), ROW_PAGE(PAGE_POWER), SET_BUTTON_SOUNDS, SET_SCREENSAVER, SET_SCREENSAVER_SOUND,
 	  SET_RESUME_GAME, SET_GAME_SWITCHER, SET_FOCUS, ROW_PAGE(PAGE_EMULATORS), ROW_CARD, SET_DIAG_LOGS, SET_UPDATE_CHANNEL, ROW_UPDATE, ROW_ABOUT,
 	  ROW_END },
 	{ SET_THEME, SET_GAME_LIST, SET_BACKGROUND, SET_ACCENT, SET_FONT, SET_TEXT_SIZE, SET_GAME_PICTURE, SET_GAME_VIDEO, SET_GAME_VIDEO_AUDIO,
@@ -864,6 +868,7 @@ static const int g_tab_rows[PAGE_COUNT][ROWS_MAX] = {
 	{ SET_SCREEN_OFF, SET_SLEEP_AFTER, SET_SLEEP_POWEROFF, SET_POWER_BUTTON, SET_TAP_TO_POWER, ROW_END },
 	{ SET_CLOCK, SET_TIME_ZONE, ROW_TIME_AUTO, SET_LANGUAGE, ROW_END },
 	{ SET_EMULATOR, SET_EMULATOR + 1, SET_EMULATOR + 2, SET_EMULATOR + 3, SET_EMULATOR + 4, SET_EMULATOR + 5, ROW_END },
+	{ SET_LIGHTS, SET_LIGHT_COLOUR, SET_LIGHT_LEVEL, SET_LIGHT_CHEEVO, ROW_END },
 };
 _Static_assert(PP_HK_COUNT + 3 <= ROWS_MAX, "the Hotkeys tab's rows and its ROW_END fit");
 _Static_assert(PP_EMU_SYSTEMS == 6, "a row for each system on the Emulators page");
@@ -908,6 +913,7 @@ static int row_shown(int kind)
 		return pp_power_hold_available();
 	case SET_SIDE_SWITCH: case SET_NIGHT_WARMTH: /* a device with the switch (side_switch.h) */
 		return pp_side_switch_present();
+	case ROW_PAGE(PAGE_LIGHTS): return pp_lights_present();
 	case SET_GAME_VIDEO: case SET_GAME_VIDEO_AUDIO:
 		return 1;
 	case SET_GAME_PICTURE: case SET_VIDEO_DELAY: /* the preview's: not with a theme whose game lists are the Shelf */
@@ -981,6 +987,8 @@ static void log_settings_rows(void)
 		{ ROW_WIFI, "wifi" }, { ROW_SSH, "ssh" }, { ROW_BT, "bt" }, { ROW_TAILSCALE, "tailscale" }, { ROW_SYNCTHING, "syncthing" },
 		{ SET_LANGUAGE, "language" }, { SET_VOLUME, "volume" },
 		{ SET_SIDE_SWITCH, "side-switch" }, { SET_NIGHT_WARMTH, "night-warmth" },
+		{ ROW_PAGE(PAGE_LIGHTS), "lights-page" }, { SET_LIGHTS, "lights" }, { SET_LIGHT_COLOUR, "light-colour" },
+		{ SET_LIGHT_LEVEL, "light-level" }, { SET_LIGHT_CHEEVO, "light-cheevo" },
 		{ SET_BUTTON_SOUNDS, "button-sounds" }, { SET_SCREENSAVER_SOUND, "screensaver-sound" }, { SET_SCREENSAVER, "screensaver" },
 		{ SET_BRIGHTNESS, "brightness" }, { SET_SCREEN_OFF, "screen-off" }, { SET_SLEEP_AFTER, "sleep-after" },
 		{ SET_SLEEP_POWEROFF, "auto-off" }, { SET_POWER_BUTTON, "power-button" }, { SET_TAP_TO_POWER, "tap-to-power" },
@@ -1006,7 +1014,7 @@ static void log_settings_rows(void)
 		{ ROW_HK_RESET, "hk-reset" },
 	};
 	static const char *const tabs[PAGE_COUNT] = { "tab-general", "tab-appearance", "tab-network", "tab-hotkeys", "tab-apps",
-	                                              "page-power", "page-time", "page-emulators" };
+	                                              "page-power", "page-time", "page-emulators", "page-lights" };
 	char text[1024];
 	size_t len = 0;
 	text[0] = 0;
@@ -4486,6 +4494,8 @@ static void draw_settings(void)
 	                  : kind == SET_GAME_SWITCHER ? HINT_RECENT : kind == SET_FOCUS ? HINT_ONE_SYSTEM : kind == SET_GAME_VIDEO ? HINT_VIDEO
 	                  : kind == SET_TAP_TO_POWER ? HINT_TAP_TO_POWER : kind == SET_SEARCH_BUTTON ? HINT_SEARCH : kind == SET_SIDE_SWITCH ? HINT_SIDE_SWITCH
 	                  : kind == SET_NIGHT_WARMTH ? (pp_setting_locked(ui.set, SET_NIGHT_WARMTH) ? HINT_NEEDS_NIGHT : HINT_NIGHT_WARMTH)
+	                  : kind == SET_LIGHTS && ui.set->lights == PP_LIGHTS_AMBIENT ? HINT_AMBIENT : kind == SET_LIGHT_CHEEVO ? HINT_CHEEVO
+	                  : kind == SET_LIGHT_COLOUR && pp_setting_locked(ui.set, SET_LIGHT_COLOUR) ? HINT_NEEDS_COLOUR
 	                  : (kind == SET_GAME_VIDEO_AUDIO || kind == SET_VIDEO_DELAY) && pp_setting_locked(ui.set, (enum pp_setting_id)kind) ? HINT_NEEDS_VIDEO
 	                  : kind == SET_SLEEP_AFTER ? (pp_setting_locked(ui.set, SET_SLEEP_AFTER) ? HINT_NEEDS_SCREEN_OFF : HINT_FROM_SCREEN_OFF)
 	                  : NULL;

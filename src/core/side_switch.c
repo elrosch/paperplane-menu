@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 
+#include "lights.h"
 #include "platform.h"
 #include "pp.h"
 #include "settings.h"
@@ -31,6 +32,7 @@ static void apply(void)
 		g_warm = warm;
 	}
 	pp_settings_night(night);
+	pp_lights_night(night);
 	if (light != g_light) {
 		if (g_light >= 0 || night) {
 			pp_brightness_set(light);

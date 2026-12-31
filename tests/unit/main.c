@@ -153,6 +153,7 @@ int main(void)
 	test_device_facts();
 	test_chip_tables();
 	test_side_switch();
+	test_lights();
 	test_net_mask();
 	test_diag_logs();
 	test_lang();

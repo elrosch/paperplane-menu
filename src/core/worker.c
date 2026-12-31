@@ -23,6 +23,7 @@
 #endif
 
 #include "side_switch.h"
+#include "lights.h"
 #include "condclock.h"
 #include "device_facts.h"
 #include "log_prune.h"
@@ -1198,6 +1199,7 @@ static void *worker_main(void *arg)
 	/* The chosen font's file mapped before the first screen with text (cellfont.h): Classic opens nothing. */
 	if (pp_settings_body_font(&set) != PP_FONT_CLASSIC) pp_cellfont_open(pp_settings_body_font(&set)); /* missing or refused: Classic, the setting kept */
 	pp_side_switch_settings(&set); /* before the light: night mode has its own */
+	pp_lights_settings(&set);
 	pp_brightness_set(pp_settings_light(&set));
 	pp_startup.settings = set;
 	/* Before a game resumed at power-on can start, so that a crash in it is logged too. */

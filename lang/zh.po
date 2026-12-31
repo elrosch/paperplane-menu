@@ -2755,3 +2755,51 @@ msgstr "夜间模式有自己的亮度"
 #: src/core/ui.c
 msgid "Needs Night mode on Side switch"
 msgstr "需要侧边开关设为夜间模式"
+
+#: src/core/settings.c
+msgid "Lights"
+msgstr "灯光"
+
+#: src/core/settings.c
+msgid "Light colour"
+msgstr "灯光颜色"
+
+#: src/core/settings.c
+msgid "Light brightness"
+msgstr "灯光亮度"
+
+#: src/core/settings.c
+msgid "Achievement effect"
+msgstr "成就灯效"
+
+#: src/core/settings.c
+msgid "One colour"
+msgstr "单色"
+
+#: src/core/settings.c
+msgid "Breathing"
+msgstr "呼吸"
+
+#: src/core/settings.c
+msgid "Rainbow"
+msgstr "彩虹"
+
+#: src/core/settings.c
+msgid "Ambient"
+msgstr "随屏"
+
+#: src/core/ui.c
+msgid "Follows the colours on the screen"
+msgstr "跟随屏幕颜色"
+
+#: src/core/ui.c
+msgid "Needs One colour or Breathing"
+msgstr "需要“单色”或“呼吸”"
+
+#: src/core/ui.c
+msgid "When you unlock an achievement"
+msgstr "解锁成就时"
+
+#: src/core/ui.c
+msgid "Button lights"
+msgstr "按键灯"

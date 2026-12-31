@@ -2778,3 +2778,51 @@ msgstr "O modo noturno tem brilho próprio"
 #: src/core/ui.c
 msgid "Needs Night mode on Side switch"
 msgstr "Requer Modo noturno na Chave lateral"
+
+#: src/core/settings.c
+msgid "Lights"
+msgstr "Luzes"
+
+#: src/core/settings.c
+msgid "Light colour"
+msgstr "Cor das luzes"
+
+#: src/core/settings.c
+msgid "Light brightness"
+msgstr "Brilho das luzes"
+
+#: src/core/settings.c
+msgid "Achievement effect"
+msgstr "Efeito de conquista"
+
+#: src/core/settings.c
+msgid "One colour"
+msgstr "Uma cor"
+
+#: src/core/settings.c
+msgid "Breathing"
+msgstr "Respiração"
+
+#: src/core/settings.c
+msgid "Rainbow"
+msgstr "Arco-íris"
+
+#: src/core/settings.c
+msgid "Ambient"
+msgstr "Ambiente"
+
+#: src/core/ui.c
+msgid "Follows the colours on the screen"
+msgstr "Segue as cores da tela"
+
+#: src/core/ui.c
+msgid "Needs One colour or Breathing"
+msgstr "Requer Uma cor ou Respiração"
+
+#: src/core/ui.c
+msgid "When you unlock an achievement"
+msgstr "Ao desbloquear uma conquista"
+
+#: src/core/ui.c
+msgid "Button lights"
+msgstr "Luzes dos botões"

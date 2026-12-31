@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* PaperPlane menu: platform.h's and kernel_mainline.h's hooks, each the chip's own (chip.h). Every build that links
  * both chips' code (the device's, the host's). */
+#include "lights.h"
 #include "chip.h"
 #include "kernel_mainline.h"
 #include "platform.h"
@@ -13,7 +14,7 @@ int pp_volume_set(int level) { return H700 ? pp_h700_volume_set(level) : pp_rk33
 void pp_audio_ensure(const char *why) { if (H700) pp_h700_audio_ensure(why); else pp_rk3326_audio_ensure(why); }
 int pp_brightness_set(int level) { return H700 ? pp_h700_brightness_set(level) : pp_rk3326_brightness_set(level); }
 int pp_brightness_get(void) { return H700 ? pp_h700_brightness_get() : pp_rk3326_brightness_get(); }
-int pp_backlight_power(int on) { return H700 ? pp_h700_backlight_power(on) : pp_rk3326_backlight_power(on); }
+int pp_backlight_power(int on) { pp_lights_screen(on); return H700 ? pp_h700_backlight_power(on) : pp_rk3326_backlight_power(on); }
 int pp_rtc_wakealarm(long long at) { return pp_on_h700() ? pp_h700_rtc_wakealarm(at) : pp_rk3326_rtc_wakealarm(at); }
 void pp_performance_on(void)
 {

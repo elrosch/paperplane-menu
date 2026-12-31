@@ -257,6 +257,22 @@ msgid "Search games"
 msgstr ""
 
 #: src/core/settings.c
+msgid "Lights"
+msgstr ""
+
+#: src/core/settings.c
+msgid "Light colour"
+msgstr ""
+
+#: src/core/settings.c
+msgid "Light brightness"
+msgstr ""
+
+#: src/core/settings.c
+msgid "Achievement effect"
+msgstr ""
+
+#: src/core/settings.c
 #, c-format
 msgid "%d s"
 msgstr ""
@@ -299,6 +315,32 @@ msgid "Mute"
 msgstr ""
 
 #: src/core/settings.c
+msgid "One colour"
+msgstr ""
+
+#: src/core/settings.c
+msgid "Breathing"
+msgstr ""
+
+#: src/core/settings.c
+msgid "Rainbow"
+msgstr ""
+
+#: src/core/settings.c
+msgid "Ambient"
+msgstr ""
+
+#: src/core/settings.c src/features/theme.c
+msgid "White"
+msgstr ""
+
+#: src/core/settings.c src/core/ui.c src/features/bt.c src/features/bt_screen.c
+#: src/features/cheevos_screen.c src/features/netapps_screen.c src/features/romm_screen.c src/features/scraper_screen.c
+#: src/features/wifi_screen.c
+msgid "On"
+msgstr ""
+
+#: src/core/settings.c
 msgid "Immediately"
 msgstr ""
 
@@ -316,12 +358,6 @@ msgstr ""
 
 #: src/core/settings.c
 msgid "24-hour"
-msgstr ""
-
-#: src/core/settings.c src/core/ui.c src/features/bt.c src/features/bt_screen.c
-#: src/features/cheevos_screen.c src/features/netapps_screen.c src/features/romm_screen.c src/features/scraper_screen.c
-#: src/features/wifi_screen.c
-msgid "On"
 msgstr ""
 
 #: src/core/settings.c src/features/update_screen.c
@@ -694,6 +730,18 @@ msgid "Needs Night mode on Side switch"
 msgstr ""
 
 #: src/core/ui.c
+msgid "Follows the colours on the screen"
+msgstr ""
+
+#: src/core/ui.c
+msgid "Needs One colour or Breathing"
+msgstr ""
+
+#: src/core/ui.c
+msgid "When you unlock an achievement"
+msgstr ""
+
+#: src/core/ui.c
 msgid "Only shows this system's games"
 msgstr ""
 
@@ -818,6 +866,10 @@ msgstr ""
 
 #: src/core/ui.c
 msgid "Emulators"
+msgstr ""
+
+#: src/core/ui.c
+msgid "Button lights"
 msgstr ""
 
 #: src/core/ui.c src/features/update_screen.c
@@ -2528,10 +2580,6 @@ msgstr ""
 
 #: src/features/theme.c
 msgid "Slate"
-msgstr ""
-
-#: src/features/theme.c
-msgid "White"
 msgstr ""
 
 #: src/features/theme.c
