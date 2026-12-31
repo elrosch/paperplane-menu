@@ -8893,7 +8893,7 @@ class TestRomM(WifiCase):
         self.account()
         self.ok(ROMM_OPEN + "press DOWN\npress DOWN\npress A\nwaitlog page=5 sel=0 form=0 signed_in=1 list=ok rows=2\nsnap bios\npress X\n"
                 "waitlog left=0 run=3 reason= done=2\nsnap done\n")
-        self.assertEqual(sorted(os.listdir(os.path.join(self.games, "Bios"))), ["gb_bios.bin", "gba_bios.bin"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.games, "Bios"))), ["amiga", "gb_bios.bin", "gba_bios.bin"])
         self.keep("bios", "romm-bios")
         self.keep("done", "romm-bios-done")
 
