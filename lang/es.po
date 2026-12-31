@@ -2739,10 +2739,6 @@ msgid "Stop downloads?"
 msgstr "¿Detener las descargas?"
 
 #: src/features/romm_screen.c
-msgid "Search"
-msgstr "Buscar"
-
-#: src/features/romm_screen.c
 msgid "Downloads done"
 msgstr "Descargas terminadas"
 

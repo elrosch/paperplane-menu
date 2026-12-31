@@ -2716,10 +2716,6 @@ msgid "Stop downloads?"
 msgstr "停止下载？"
 
 #: src/features/romm_screen.c
-msgid "Search"
-msgstr "搜索"
-
-#: src/features/romm_screen.c
 msgid "Downloads done"
 msgstr "下载完成"
 

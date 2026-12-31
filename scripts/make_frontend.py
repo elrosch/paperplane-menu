@@ -110,7 +110,7 @@ SHADER_PRESET = b'#reference "../shaders/paperplane-default.glslp"\n'
 CRT, LCD = "crt-royale-lite", "lcd-grid"
 SLANG_PRESETS = {
     "FCEUmm": CRT, "Snes9x": CRT, "Beetle Supafaust": CRT, "PCSX-ReARMed": CRT, "PicoDrive": CRT,
-    "Beetle PCE Fast": CRT, "Stella": CRT, "FinalBurn Neo": CRT,
+    "Beetle PCE Fast": CRT, "Stella": CRT, "FinalBurn Neo": CRT, "PUAE 2021": CRT, "arqM68K": CRT,
     "mGBA": "lcd-grid-gba", "gpSP": "lcd-grid-gba", "Gambatte": LCD, "RACE": LCD, "Beetle WonderSwan": LCD,
     "Potator": LCD, "Handy": LCD, "PokeMini": LCD,
 }
