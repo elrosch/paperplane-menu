@@ -94,7 +94,8 @@ int pp_wsc_layout_check(char *why, size_t whylen)
 	static const char *const msgs[] = { N_("Turn Wi-Fi on to see the networks in range."), N_("Looking for networks..."),
 		N_("No networks found. X scans again."), N_("Failed to start ppwifi. See PaperPlane/logs."),
 		N_("Wi-Fi error. Restart to use Wi-Fi"), N_("Already connected"), N_("Turning on..."), N_("Turning off..."),
-		N_("Getting an address..."), N_("Forgetting..."), N_("Scanning..."), N_("Connected") };
+		N_("Getting an address..."), N_("Forgetting..."), N_("Scanning..."), N_("Connected"),
+		N_("Firmware files needed. See PaperPlane/firmware") };
 	const int line_w = pp_screen.w - 2 * TEXT_X;
 	for (size_t i = 0; i < sizeof msgs / sizeof msgs[0]; i++)
 		PP_LAYOUT_RULE(pp_layout_line_fits(pp_tr(msgs[i]), (int)pp_text_cols(pp_tr(msgs[i])), line_w), "Wi-Fi: a message does not fit");
@@ -479,6 +480,11 @@ static void status_line(char *out, size_t len, int *warn)
 	if (s->wifi == WIFI_STUCK) { snprintf(out, len, "%s", T("Wi-Fi error. Restart to use Wi-Fi")); *warn = 1; return; }
 	if (w.pend == PEND_ON || (s->wifi == WIFI_STARTING && w.pend != PEND_OFF)) { snprintf(out, len, "%s", T("Turning on...")); return; }
 	if (w.pend == PEND_OFF || s->wifi == WIFI_STOPPING) { snprintf(out, len, "%s", T("Turning off...")); return; }
+	if (s->wifi == WIFI_OFF && pp_radio_firmware_missing()) {
+		snprintf(out, len, "%s", T("Firmware files needed. See PaperPlane/firmware"));
+		*warn = 1;
+		return;
+	}
 	if (s->wifi != WIFI_ON) return;
 	name_text(&w.target, name, sizeof name);
 	if (w.pend == PEND_CONNECT || (for_target && s->connect == CONN_RUNNING)) {

@@ -1241,6 +1241,10 @@ msgid "Paired"
 msgstr ""
 
 #: src/features/bt_screen.c src/features/wifi_screen.c
+msgid "Firmware files needed. See PaperPlane/firmware"
+msgstr ""
+
+#: src/features/bt_screen.c src/features/wifi_screen.c
 #, c-format
 msgid "Forget %.*s?"
 msgstr ""

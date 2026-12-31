@@ -18,6 +18,7 @@
 #include "layout.h"
 #include "theme.h"
 #include "ui_colours.h"
+#include "wifi.h"
 
 /* The Wi-Fi screen's regions (layout.h pp_layout.wifi): the switch in the list's first row, the status line where
  * Wi-Fi has its network line, the devices from Wi-Fi's list row. */
@@ -327,6 +328,7 @@ static const char *status_line(int *warn)
 	if (s.sum.bt == BT_STUCK) { *warn = 1; return T("Restart needed"); }
 	if (s.pend == PEND_ON || (s.sum.bt == BT_STARTING && s.pend != PEND_OFF)) return T("Turning on...");
 	if (s.pend == PEND_OFF || s.sum.bt == BT_STOPPING) return T("Turning off...");
+	if (!bt_on() && pp_radio_firmware_missing()) { *warn = 1; return T("Firmware files needed. See PaperPlane/firmware"); }
 	if (!bt_on()) return "";
 	int t = target_state();
 	if (s.pend == PEND_PAIR || (s.target_op == BT_OP_PAIR && t == BT_OPS_RUNNING)) return T("Pairing...");
