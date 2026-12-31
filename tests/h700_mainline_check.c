@@ -3516,6 +3516,7 @@ void pp_rk3326_gpu_game_log(const char *at) { (void)at; }
 void pp_side_switch_event(int on) { (void)on; }
 void pp_a133p_night_set(int warmth) { (void)warmth; }
 void pp_a133p_performance_on(void) { }
+void pp_lights_screen(int on) { (void)on; }
 
 int main(void)
 {

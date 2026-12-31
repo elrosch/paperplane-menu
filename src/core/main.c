@@ -68,6 +68,7 @@
 #include "listing.h"
 #include "settings.h"
 #include "side_switch.h"
+#include "lights.h"
 #include "testlog.h"
 #include "tz.h"
 #include "ui.h"
@@ -941,6 +942,7 @@ static void apply_setting(enum pp_setting_id id)
 		pp_side_switch_settings(&g_set);
 		break;
 	case SET_SIDE_SWITCH: case SET_NIGHT_WARMTH: pp_side_switch_settings(&g_set); break;
+	case SET_LIGHTS: case SET_LIGHT_COLOUR: case SET_LIGHT_LEVEL: case SET_LIGHT_CHEEVO: pp_lights_settings(&g_set); break;
 	case SET_SCREEN_OFF: case SET_SLEEP_AFTER: case SET_SCREENSAVER:
 		pp_idle_configure(&g_idle, g_set.screen_off_s, g_set.sleep_after_s, g_set.screensaver_s);
 		break;
@@ -2015,7 +2017,7 @@ static char **game_environment(void)
 #endif
 	size_t n = 0;
 	while (environ[n]) n++;
-	char **env = calloc(n + 12 + SC_ENV, sizeof *env);
+	char **env = calloc(n + 13 + SC_ENV, sizeof *env);
 	if (!env) return environ;
 	size_t k = 0;
 	for (size_t i = 0; i < n; i++) {
@@ -2031,6 +2033,7 @@ static char **game_environment(void)
 		if (!strncmp(environ[i], "PP_SWITCHER_", 12)) continue;
 		if (!strncmp(environ[i], "PP_FADE_IN_MS=", 14)) continue;
 		if (!strncmp(environ[i], "PP_FRESH_START=", 15)) continue;
+		if (!strncmp(environ[i], "PP_LIGHTS_EVENT=", 16)) continue;
 		if (!strncmp(environ[i], "PP_TURN_LOG=", 12) || !strncmp(environ[i], "PP_FRAME_LOG=", 13)) continue;
 		env[k++] = environ[i];
 	}
@@ -2040,6 +2043,7 @@ static char **game_environment(void)
 	if (g_fresh_start || pp_chv_game_hardcore()) env[k++] = (char *)"PP_FRESH_START=1"; /* standalone PPSSPP's (g_fresh_start) */
 	if (g_fade_in) env[k++] = (char *)"PP_FADE_IN_MS=" PP_GAME_FADE_IN_MS;
 	if (g_pad_shared) env[k++] = (char *)"PP_RA_PORT_MAP=" PP_BT_PORT_MAP; /* player 1 shared (bt.h) */
+	if (pp_lights_wants_events()) env[k++] = (char *)"PP_LIGHTS_EVENT=" PP_LIGHTS_EVENT; /* RetroArch's patch: an unlock (lights.h) */
 	if (with_ld) env[k++] = ld;
 	env[k++] = tz;
 	if (g_resume_load[0]) { /* the resume boot's launch: RetroArch's resume patch loads it; a test boot logs its parts */

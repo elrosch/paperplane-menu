@@ -2657,3 +2657,55 @@ msgstr "El modo noche tiene su propio brillo"
 #: src/core/ui.c
 msgid "Needs Night mode on Side switch"
 msgstr "Requiere Modo noche en Interruptor lateral"
+
+#: src/core/settings.c
+msgid "Lights"
+msgstr "Luces"
+
+#: src/core/settings.c
+msgid "Light colour"
+msgstr "Color de las luces"
+
+#: src/core/settings.c
+msgid "Light brightness"
+msgstr "Brillo de las luces"
+
+#: src/core/settings.c
+msgid "Achievement effect"
+msgstr "Efecto de logro"
+
+#: src/core/settings.c
+msgid "One colour"
+msgstr "Un color"
+
+#: src/core/settings.c
+msgid "Breathing"
+msgstr "Respiración"
+
+#: src/core/settings.c
+msgid "Rainbow"
+msgstr "Arcoíris"
+
+#: src/core/settings.c
+msgid "Ambient"
+msgstr "Ambiente"
+
+#: src/core/ui.c
+msgid "Follows the colours on the screen"
+msgstr "Sigue los colores de la pantalla"
+
+#: src/core/ui.c
+msgid "Needs One colour or Breathing"
+msgstr "Requiere Un color o Respiración"
+
+#: src/core/ui.c
+msgid "When you unlock an achievement"
+msgstr "Al desbloquear un logro"
+
+#: src/core/ui.c
+msgid "Button lights"
+msgstr "Luces de botones"
+
+#: src/core/settings.c
+msgid "Menu colour"
+msgstr "Color del menú"

@@ -186,6 +186,7 @@ void test_gamescard_key(void);
 void test_device_facts(void);
 void test_chip_tables(void);
 void test_side_switch(void);
+void test_lights(void);
 void test_net_mask(void);
 void test_diag_logs(void);
 

@@ -13,6 +13,7 @@
 #include "emulators.h"
 #include "lang.h"
 #include "settings.h"
+#include "lights.h"
 #include "systems.h"
 #include "theme.h"
 #include "themes_dir.h"
@@ -29,6 +30,8 @@ static const int g_video_delay_steps[] = { 500, 800, 1000, 2000, 3000, 5000, 100
 #define PP_NIGHT_WARMTH_DEFAULT 6
 #define PP_NIGHT_BRIGHTNESS_DEFAULT 2
 static const char *const g_switch_words[PP_SWITCH_COUNT] = { "mute", "night", "both" };
+static const char *const g_light_words[PP_LIGHTS_MODES] = { "off", "colour", "breathing", "rainbow", "ambient" };
+#define PP_LIGHT_LEVEL_DEFAULT 5
 #define NSTEPS(a) ((int)(sizeof a / sizeof a[0]))
 
 /* Defaults: brightness 7 of 10, the screensaver after 2 min, the screen off 5 min after its start, sleep 1 min after
@@ -42,6 +45,9 @@ void pp_settings_defaults(struct pp_settings *s)
 	s->side_switch = PP_SWITCH_MUTE;
 	s->night_warmth = PP_NIGHT_WARMTH_DEFAULT;
 	s->night_brightness = PP_NIGHT_BRIGHTNESS_DEFAULT;
+	s->lights = PP_LIGHTS_BREATHE; /* in the menu's colour: light_colour 0 */
+	s->light_level = PP_LIGHT_LEVEL_DEFAULT;
+	s->light_cheevo = 1;
 	s->screen_off_s = 300;
 	s->sleep_after_s = 60;
 	s->sleep_poweroff_s = 900;
@@ -216,6 +222,15 @@ static int parse_line(struct pp_settings *s, char *line)
 		if (parse_int(v, &n) && n >= 1 && n <= PP_NIGHT_WARMTH_MAX) s->night_warmth = (int)n;
 	} else if (!strcmp(k, "night_brightness")) {
 		if (parse_int(v, &n) && n >= 1 && n <= PP_BRIGHTNESS_MAX) s->night_brightness = (int)n;
+	} else if (!strcmp(k, "lights")) {
+		for (int i = 0; i < PP_LIGHTS_MODES; i++)
+			if (is_word(v, g_light_words[i])) s->lights = i;
+	} else if (!strcmp(k, "light_colour")) {
+		if (parse_int(v, &n) && n >= 0 && n < PP_LIGHTS_COLOURS) s->light_colour = (int)n;
+	} else if (!strcmp(k, "light_level")) {
+		if (parse_int(v, &n) && n >= 1 && n <= PP_LIGHTS_LEVEL_MAX) s->light_level = (int)n;
+	} else if (!strcmp(k, "light_cheevo")) {
+		if (parse_int(v, &n) && (n == 0 || n == 1)) s->light_cheevo = (int)n;
 	} else if (!strcmp(k, "screen_off_s")) {
 		if (parse_int(v, &n) && (n == 0 || (n >= 5 && n <= 86400))) s->screen_off_s = (int)n;
 	} else if (!strcmp(k, "sleep_after_s")) {
@@ -392,6 +407,14 @@ int pp_settings_format(const struct pp_settings *s, char *out, size_t len)
 		n += snprintf(out + n, len - (size_t)n, "night_warmth=%d\n", s->night_warmth);
 	if (s->night_brightness != PP_NIGHT_BRIGHTNESS_DEFAULT && (size_t)n < len)
 		n += snprintf(out + n, len - (size_t)n, "night_brightness=%d\n", s->night_brightness);
+	if (s->lights != PP_LIGHTS_BREATHE && s->lights >= 0 && s->lights < PP_LIGHTS_MODES && (size_t)n < len)
+		n += snprintf(out + n, len - (size_t)n, "lights=%s\n", g_light_words[s->lights]);
+	if (s->light_colour && (size_t)n < len)
+		n += snprintf(out + n, len - (size_t)n, "light_colour=%d\n", s->light_colour);
+	if (s->light_level != PP_LIGHT_LEVEL_DEFAULT && (size_t)n < len)
+		n += snprintf(out + n, len - (size_t)n, "light_level=%d\n", s->light_level);
+	if (!s->light_cheevo && (size_t)n < len)
+		n += snprintf(out + n, len - (size_t)n, "light_cheevo=0\n");
 	for (int k = 0; k < PP_EMU_SYSTEMS && (size_t)n < len; k++) {
 		char system[16];
 		size_t i = 0;
@@ -437,6 +460,7 @@ const char *pp_setting_label(enum pp_setting_id id)
 		N_("Preview video delay"), N_("Game picture"),
 		N_("Search games"),
 		N_("Side switch"), N_("Night warmth"),
+		N_("Lights"), N_("Light colour"), N_("Light brightness"), N_("Achievement effect"),
 	};
 	if (id < SET_EMULATOR) return pp_tr(labels[id]);
 	for (int i = 0; id < SET_COUNT && i < pp_system_count; i++)
@@ -554,6 +578,8 @@ int pp_setting_locked(const struct pp_settings *s, enum pp_setting_id id)
 	case SET_SLEEP_AFTER: return s->screen_off_s == 0;
 	case SET_SCREENSAVER_SOUND: return s->screensaver_s == 0;
 	case SET_NIGHT_WARMTH: return s->side_switch == PP_SWITCH_MUTE;
+	case SET_LIGHT_COLOUR: return s->lights != PP_LIGHTS_COLOUR && s->lights != PP_LIGHTS_BREATHE;
+	case SET_LIGHT_LEVEL: return s->lights == PP_LIGHTS_OFF;
 	case SET_GAME_VIDEO_AUDIO: case SET_VIDEO_DELAY: return !s->game_video;
 	default: return 0;
 	}
@@ -572,7 +598,7 @@ int pp_settings_light(const struct pp_settings *s) { return night() ? s->night_b
 void pp_setting_value(const struct pp_settings *s, enum pp_setting_id id, char *out, size_t len)
 {
 	if (pp_setting_locked(s, id)) {
-		snprintf(out, len, "%s", id == SET_SLEEP_AFTER ? T("Never") : T("Off"));
+		snprintf(out, len, "%s", id == SET_SLEEP_AFTER ? T("Never") : id == SET_LIGHT_COLOUR ? "-" : T("Off"));
 		return;
 	}
 	switch (id) {
@@ -582,6 +608,18 @@ void pp_setting_value(const struct pp_settings *s, enum pp_setting_id id, char *
 		snprintf(out, len, "%s", s->side_switch == PP_SWITCH_NIGHT ? T("Night mode") : s->side_switch == PP_SWITCH_BOTH ? T("Both") : T("Mute"));
 		break;
 	case SET_NIGHT_WARMTH: snprintf(out, len, "%d", s->night_warmth); break;
+	case SET_LIGHTS: {
+		static const char *const names[PP_LIGHTS_MODES] = { N_("Off"), N_("One colour"), N_("Breathing"), N_("Rainbow"), N_("Ambient") };
+		snprintf(out, len, "%s", pp_tr(names[s->lights >= 0 && s->lights < PP_LIGHTS_MODES ? s->lights : 0]));
+		break;
+	}
+	case SET_LIGHT_COLOUR: /* a hue as its angle: the lights show it while it changes */
+		if (s->light_colour > 1) snprintf(out, len, "%d\xc2\xb0", (s->light_colour - 2) * 10);
+		else if (!s->light_colour) snprintf(out, len, "%s", T("Menu colour"));
+		else snprintf(out, len, "%s", T("White"));
+		break;
+	case SET_LIGHT_LEVEL: snprintf(out, len, "%d", s->light_level); break;
+	case SET_LIGHT_CHEEVO: snprintf(out, len, "%s", s->light_cheevo ? T("On") : T("Off")); break;
 	case SET_SCREEN_OFF:
 		if (s->screen_off_s == 0) snprintf(out, len, "%s", T("Never"));
 		else duration(s->screen_off_s, out, len);
@@ -712,6 +750,8 @@ static int *word_of(struct pp_settings *s, enum pp_setting_id id, int *n, int *f
 	case SET_TEXT_SIZE: return &s->text_size;
 	case SET_CLOCK: *n = 3; return &s->clock;
 	case SET_SIDE_SWITCH: *n = PP_SWITCH_COUNT; return &s->side_switch;
+	case SET_LIGHTS: *n = PP_LIGHTS_MODES; return &s->lights;
+	case SET_LIGHT_COLOUR: *n = PP_LIGHTS_COLOURS; return &s->light_colour;
 	case SET_GAME_PICTURE: *n = GP_COUNT; return &s->game_picture;
 	case SET_LANGUAGE: *n = PP_LANG_COUNT; return &s->language;
 	case SET_TIME_ZONE: *n = pp_zone_count; return &s->time_zone; /* west to east */
@@ -793,6 +833,8 @@ int pp_setting_step(struct pp_settings *s, enum pp_setting_id id, int dir)
 	case SET_VOLUME: return step_range(g_volume_bt ? &s->bt_volume : &s->volume, 0, PP_VOLUME_MAX, 1, dir);
 	case SET_BRIGHTNESS: return step_range(night() ? &s->night_brightness : &s->brightness, 1, PP_BRIGHTNESS_MAX, 1, dir);
 	case SET_NIGHT_WARMTH: return step_range(&s->night_warmth, 1, PP_NIGHT_WARMTH_MAX, 1, dir);
+	case SET_LIGHT_LEVEL: return step_range(&s->light_level, 1, PP_LIGHTS_LEVEL_MAX, 1, dir);
+	case SET_LIGHT_CHEEVO: s->light_cheevo = !s->light_cheevo; return 1;
 	case SET_SCREENSAVER_SOUND: return step_range(&s->screensaver_sound, 0, PP_SAVER_SOUND_MAX, 1, dir);
 	case SET_TIME_ZONE: return step_range(&s->time_zone, 0, pp_zone_count - 1, 1, dir); /* stops at the ends */
 	case SET_RESUME_GAME: s->resume_game = !s->resume_game; return 1;

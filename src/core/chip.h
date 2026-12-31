@@ -45,6 +45,7 @@ struct pp_chip {
 	                              on test boots or with their own words only */
 	int hdmi;                  /* the TV output's code (hdmi.h); the device's fact PP_CAP_HDMI says whether it runs */
 	int bluetooth;             /* Bluetooth controllers' code (bt.h); the device's fact PP_CAP_BLUETOOTH says whether */
+	const char *lights;        /* the button lights' kernel module (lights.h); NULL: none */
 	const char *card_waiting;  /* the second SD slot's "a card waits for a restart" file, below /sys (gamescard.h); NULL: none */
 	int sound_lead_ms;         /* button sounds: silence before the first sound after the speaker powered up (uisound.h) */
 	/* Ports (ports.c): the device's gamepad as SDL maps it is PaperPlane's file (SDL_GAMECONTROLLERCONFIG_FILE). */
