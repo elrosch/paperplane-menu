@@ -1,54 +1,5 @@
 # What the last change of the screens altered, against the revision before it: "<frame pattern>  <areas>" a line
 # (tests/layout_compare.py --old). The next change starts this list anew.
 
-# The home screen's hint line, Select for Recent games: the footer's
-about.closed  foot
-accent*  foot
-background-*  foot
-battery-*  foot
-boot.no-games  foot
-clock-*  foot
-files-*.systems  foot
-focus-mode.gbc  foot
-focus-mode-themed.empty  foot
-games.systems-after  foot
-games-card-question.ask  foot
-games-card-no-games.*  foot
-grid*  foot
-scraper-background.home  foot
-screensaver.*  foot
-search.closed  foot
-settings-no-wifi*.list  foot
-settings-rows.closed  foot
-settings-wifi.list  foot
-switcher.*  foot
-systems*  foot
-test-mark*  foot
-text-items-list.systems  foot
-update-notice.gone  foot
-wifi-*.list  foot
-
-# A theme's
-artbook*  body,foot
-bg-system-*  body,foot
-cart*  body,foot
-first-boot*.home  body,foot
-games-card-question-*.ask  body,foot
-kit-*  body,foot
-pixel*  body,foot
-switcher-themes.artbook-back  body,foot
-
-# The theme picker's pictures of the home screens
-first-boot*  body,foot
-settings-themes.*  body
-
-# Recent games closed with Select
-switcher.f-closed  gone
-switcher.select-closed  new
-
-# Settings > Hotkeys without Search games
-hotkeys*  body
-hangar-*-tabs.hotkeys  body,foot
-settings-*.hotkeys-*  body,foot
-settings-*.hotkeys-14  gone
-search-button.*  gone
+# New screens: RomM's downloads
+romm*.*  new
