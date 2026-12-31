@@ -139,7 +139,7 @@ static const char *art_of(const struct pp_media_index *ix, const struct pp_listi
 {
 	int i = item_named(l, name);
 	if (i < 0) return "(not listed)";
-	return ix->art[i] ? ix->pool + ix->art[i] - 1 : "";
+	return media_rel(ix, ix->art[i]);
 }
 
 static void port_json(const char *folder, const char *items, const char *image)
@@ -247,7 +247,7 @@ void test_port_art(void)
 	CHECK_EQ(pp_list_dir(dir, g_ports_exts, &l, NULL, NULL), 0);
 	CHECK_EQ(l.count, sizeof scripts / sizeof scripts[0]);
 	CHECK_EQ(l.media_dirs, MD_BOXART | MD_PORT_DIRS);
-	CHECK_EQ(pp_media_index_build((const char *const[]){ dir }, 1, &l, &ix), 0);
+	CHECK_EQ(pp_media_index_build((const char *const[]){ dir }, 1, NULL, 0, &l, &ix), 0);
 	CHECK_STR(art_of(&ix, &l, "Celeste.sh"), "celeste/cover.png");
 	CHECK_STR(art_of(&ix, &l, "Half-Life.sh"), "Half-Life/cover.png");
 	CHECK_STR(art_of(&ix, &l, "Blue Shift.sh"), "Half-Life/cover.blueshift.png");

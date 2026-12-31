@@ -7,7 +7,8 @@
  * or a delete shows its progress, and B cancels it. Each opening first removes what an interrupted copy left
  * (pp_fo_cleanup). While an operation runs pp_fsc_busy() is 1, and the main loop holds the idle timers and a Power
  * tap's sleep until it ends. pp_fsc_abort() is for the menu's end: it cancels and waits for the partial file to go.
- * After a change under Roms the game lists, box art and systems list are read again (ui.h pp_ui_folders_changed). */
+ * After a change under Roms or in a media tree (listing.h pp_media_tree) the game lists, box art and systems list are
+ * read again (ui.h pp_ui_folders_changed). */
 #ifndef PP_FILES_SCREEN_H
 #define PP_FILES_SCREEN_H
 

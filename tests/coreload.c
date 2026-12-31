@@ -8,7 +8,17 @@
 
 struct retro_system_info { const char *name, *version, *exts; bool need_fullpath, block_extract; };
 
-static bool env_cb(unsigned cmd, void *data) { (void)cmd; (void)data; return false; }
+static void no_log(int level, const char *fmt, ...) { (void)level; (void)fmt; }
+
+/* What some cores use in retro_init without asking whether it is there. */
+static bool env_cb(unsigned cmd, void *data)
+{
+	switch (cmd & 0xffff) {
+	case 9: case 31: *(const char **)data = "/tmp"; return true; /* the system and the save folder */
+	case 27: *(void (**)(int, const char *, ...))data = no_log; return true;
+	default: return false;
+	}
+}
 
 int main(int argc, char **argv)
 {

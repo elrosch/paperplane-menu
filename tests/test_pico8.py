@@ -255,7 +255,7 @@ class TestInstall(Pico8):
                 drawn = "waittheme\n" if theme == "art-book-next" else "wait\n"
                 home = "wait\nwaitall\n" + drawn
                 env = {"PP_THEMES_DIR": THEMES}
-                self.ok(home + "snap fake08\n" + self.TO_ROW + "press A\npress A\nwaitlog files_lists renewed=\npress B\n" + drawn +
+                self.ok(home + "snap fake08\n" + self.TO_ROW + "press A\npress A\nwaitlog files_lists renewed=\npress B\n" + home +
                         "snap installed\nquit\n", env=env)
                 fake08, installed = self.frame("fake08"), self.frame("installed")
                 self.assertNotEqual(fake08, installed)
@@ -423,6 +423,17 @@ class TestPlaying(Pico8):
         out = self.ok("wait\nwaitall\npress A\nwait\nsnap list\npress DOWN\npress Y\nsleep 300\nquit\n")
         self.assertNotIn("game_launch", out)
         self.keep("list", "pico8-05-list")
+
+    def test_from_the_search(self):
+        """The game search (search_screen.h; its keyboard opens on q) finds a cart in a folder, though Splore is the list's
+        first entry; Y does nothing there either."""
+        self.program()
+        cart = os.path.join(self.p8, "Folder", "Quack.p8")
+        write(cart, "")
+        out = self.ok("wait\nwaitall\npress X\nwait\nsleep 300\npress A\npress START\npress Y\nsleep 300\nsnap found\npress A\n" + self.QUIT)
+        self.assertEqual([l.split(" game_launch ", 1)[1] for l in out.splitlines() if " game_launch " in l],
+                         ["system=PICO8 emulator=pico8 splore=0 rom=" + cart])
+        self.keep("found", "pico8-06-search")
 
     def test_an_error_is_shown(self):
         self.program()

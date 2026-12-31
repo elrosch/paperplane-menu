@@ -281,6 +281,25 @@ def pce():
             + [cut(rrect(18.5 + 6 * i, 45, 21.5 + 6 * i, 54, 0.5)) for i in range(5)])
 
 
+def amiga():
+    # A home computer with its keyboard built in, seen from above: vents, rows of keys; its mouse beside it.
+    shapes = [add(rrect(2, 15, 47, 49, 3))]
+    shapes += [cut(rrect(6 + 5 * i, 18, 9 + 5 * i, 24, 0.5)) for i in range(5)] + [cut(rrect(33, 19.5, 44, 22.5, 0.5))]
+    for y in (28, 33.5, 39):
+        shapes += [cut(rrect(5.5 + 5 * i, y, 8.5 + 5 * i, y + 3.5, 0.5)) for i in range(8)]
+    shapes.append(cut(rrect(12, 44, 37, 46.5, 0.5)))
+    return shapes + [add(capsule(56, 17, 56, 28, 1)), add(rrect(50, 27, 62, 47, 4)), cut(rrect(50, 34, 62, 35.6, 0)),
+                     cut(rrect(55.2, 27, 56.8, 34, 0))]
+
+
+def nds():
+    # An open clamshell with two screens: a cross left and four buttons right of the lower one.
+    return ([add(rrect(4, 4, 60, 31, 4)), cut(rrect(17, 8, 47, 27, 1.5)),
+             add(rrect(4, 33, 60, 60, 4)), cut(rrect(19, 37, 45, 55, 1.5))]
+            + colour_dots(32, 17.5) + dpad(11.5, 45, 10, 3.4)
+            + buttons([(52.5, 40.5), (52.5, 49.5), (48.7, 45), (56.3, 45)], 1.9))
+
+
 def arcade():
     # An upright cabinet from the front: a sign, a screen, a stick and two buttons on a wider panel, a coin door.
     return [add(rrect(14, 4, 50, 60, 3)), cut(rrect(18, 8, 46, 13, 1)),
@@ -422,7 +441,7 @@ def shift(shape, dx, dy):
 ICONS = [
     ("GBA", gba), ("GBC", gbc), ("GB", gb), ("SGB", sgb), ("NES", nes), ("SNES", snes), ("N64", n64),
     ("MD", md), ("SMS", sms), ("GG", gg), ("SG1000", sg1000), ("SEGACD", segacd),
-    ("32X", x32), ("DC", dc), ("PS", ps), ("PSP", psp), ("PCE", pce),
+    ("32X", x32), ("DC", dc), ("PS", ps), ("PSP", psp), ("PCE", pce), ("AMIGA", amiga), ("NDS", nds),
     ("ARCADE", arcade), ("NEOGEO", neogeo), ("NGP", ngp), ("NGPC", ngpc), ("WSC", wsc), ("WS", ws), ("SUPA", supa),
     ("A2600", a2600), ("LYNX", lynx), ("PKM", pkm),
     ("PICO8", pico8), ("PORTS", ports_icon), ("_settings", settings_icon), ("_fallback", fallback),

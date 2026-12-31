@@ -6,8 +6,9 @@
  * a change replaces or adds only the elements it names inside one entry, or adds a new entry before </gameList>.
  * Everything else (other elements, attributes, comments, folders, white space) is written back byte for byte.
  *
- * The reader is strict: at most GL_MAX bytes, UTF-8, the root element gameList, the five XML entities and numeric
- * references only, no DOCTYPE. A file it refuses is never written. A missing file starts empty. */
+ * The reader is strict: at most GL_MAX bytes, UTF-8, the root element gameList (ES-DE may put an alternativeEmulator
+ * element before it), the five XML entities and numeric references only, no DOCTYPE. A file it refuses is never
+ * written. A missing file starts empty. */
 #ifndef PP_SS_GAMELIST_H
 #define PP_SS_GAMELIST_H
 

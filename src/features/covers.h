@@ -97,6 +97,8 @@ void pp_covers_pause(int on);
 void pp_covers_flush(void);
 /* Files changed rel (below GAMES): the covers of that game, picture or folder go. */
 void pp_covers_forget(const char *rel);
+/* The covers in memory go: pictures elsewhere on the card changed. Their files have their pictures' stamp. UI thread. */
+void pp_covers_forget_shown(void);
 /* The home row's carts (themev2.h home.cart.label = game; ui.c): one cover a system, the game its list opens on, asked
  * for through the cache as the Shelf asks for its covers: read by the same thread after the Shelf's own reads, and,
  * when its .ppc is missing or stale and the game has a picture, made by the media helper as a job of the same kind

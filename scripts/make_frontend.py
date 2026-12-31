@@ -69,7 +69,7 @@ def cores_of(chip):
 
 
 # PaperPlane/retroarch-files: where RetroArch's online updater puts what it downloads (retroarch.cfg).
-OTHER_DIRS = ["Bios", "Saves", "States", "Screenshots", "PaperPlane", "PaperPlane/logs", "PaperPlane/retroarch-files"]
+OTHER_DIRS = ["Bios", "Bios/amiga", "Saves", "States", "Screenshots", "PaperPlane", "PaperPlane/logs", "PaperPlane/retroarch-files"]
 
 
 def game_dirs(chip):
@@ -303,6 +303,8 @@ NONCOMMERCIAL_CORES = {
                          "donations for a project that uses it",
     "parallel_n64_libretro.so": "the ParaLLEl N64 core: its Angrylion RDP has no licence, so it is treated as "
                                 "non-commercial",
+    "puae2021_libretro.so": "the PUAE 2021 core: it holds WHDLoad, whose licence allows non-commercial use only, and "
+                            "Amiga system files with no licence of their own",
 }
 NONCOMMERCIAL_THEMES = {
     "art-book-next": "the Art Book Next theme (themes/art-book-next/, and its preview in theme-previews/): its art is "

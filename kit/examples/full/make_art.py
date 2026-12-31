@@ -27,6 +27,7 @@ SYSTEMS = [
     ("MD", "megadrive", "controller"), ("SMS", "mastersystem", "controller"), ("GG", "gamegear", "handheld"),
     ("SG1000", "sg-1000", "controller"), ("SEGACD", "segacd", "disc"), ("32X", "sega32x", "controller"),
     ("DC", "dreamcast", "disc"), ("PS", "psx", "disc"), ("PSP", "psp", "handheld"), ("PCE", "pcengine", "controller"),
+    ("AMIGA", "amiga", "controller"), ("NDS", "nds", "handheld"),
     ("ARCADE", "arcade", "stick"), ("NEOGEO", "neogeo", "stick"), ("NGP", "ngp", "handheld"),
     ("NGPC", "ngpc", "handheld"), ("WSC", "wonderswancolor", "handheld"), ("WS", "wonderswan", "handheld"),
     ("SUPA", "supervision", "handheld"), ("A2600", "atari2600", "controller"),

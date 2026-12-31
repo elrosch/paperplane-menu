@@ -38,6 +38,8 @@ static const struct { const char *key, *names; } g_names[] = {
 	{ "PSP", " playstationportable sonypsp sonyplaystationportable " },
 	{ "PCE", " tg16 tgcd pcenginecd pcecd turbografx turbografx16 turbografxcd nectg16 necturbografx16 necturbografxcd "
 	         "necpcengine necpce necpcenginecd necpcecd " },
+	{ "AMIGA", " amiga500 amiga600 amiga1200 amigacd32 amigacdtv cdtv cd32 commodoreamiga commodoreamigacd32 commodorecdtv " },
+	{ "NDS", " ds nintendods nintendonds " },
 	{ "ARCADE", " fbneo fba cps cps1 cps2 cps3 " },
 	{ "NEOGEO", " snkneogeo " },
 	{ "NGP", " neogeopocket ngpocket snkngp snkneogeopocket " },
@@ -51,7 +53,7 @@ static const struct { const char *key, *names; } g_names[] = {
 
 /* The tags that are not our keys. SUPA is a Super Nintendo there, not our Supervision. */
 static const struct { const char *tag, *key; } g_tags[] = {
-	{ "FC", "NES" }, { "FDS", "NES" }, { "SFC", "SNES" }, { "SUPA", "SNES" }, { "MGBA", "GBA" }, { "FBN", "ARCADE" }, { "P8", "PICO8" },
+	{ "FC", "NES" }, { "FDS", "NES" }, { "SFC", "SNES" }, { "SUPA", "SNES" }, { "MGBA", "GBA" }, { "FBN", "ARCADE" }, { "P8", "PICO8" }, { "PUAE", "AMIGA" },
 };
 
 atomic_int pp_roms_is_top;

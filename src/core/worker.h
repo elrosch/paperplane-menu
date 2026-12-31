@@ -24,6 +24,8 @@ struct pp_dir {
 	atomic_int state;
 	atomic_uint progress;
 	struct pp_listing list;
+	unsigned top_dirs;       /* a folder below a system's: the media folders of the system's folder that list and media
+	                            know of (listing.h pp_media_place top) */
 	/* After DIR_READY, and only if list.media_dirs: the worker writes media, then sets
 	 * media_ready. The UI reads media only after it sees media_ready. */
 	atomic_int media_ready;
@@ -75,6 +77,9 @@ struct pp_startup {
 	/* The worker has queued the systems found at the start for reading: from then on only the
 	 * UI thread touches systems and n_systems (Files changes them, ui.h pp_ui_folders_changed). */
 	atomic_int systems_queued;
+	/* A system's folder was read with other top media folders (listing.h pp_media_place) than before: a folder below it
+	 * that was read first is to be read again (ui.c tops_sync, which clears it). */
+	atomic_int tops_changed;
 	/* The worker's sound set-up (hardware_setup and the volume) is done: from then on the button sounds may keep their
 	 * device open (uisound.h pp_uisound_front). */
 	atomic_int audio_ready;
@@ -158,6 +163,12 @@ void pp_worker_note_saves(void);
  * after the worker's other steps already asked for. The log line games_sync ms= on a test boot only. */
 void pp_worker_sync_games(void);
 const char *pp_games_root(void);
+/* The top of the card the games are on, under GAMES where that has it too. */
+const char *pp_games_top(void);
+/* What another system keeps there (listing.h). Looked for when it is first asked for, and again after pp_worker_tree_again
+ * (any thread). Not on the UI's thread: it may read the card. */
+void pp_worker_tree(struct pp_media_tree *out);
+void pp_worker_tree_again(void);
 /* RetroArch's saved settings on GAMES: PaperPlane/retroarch.cfg, and the folder of its overrides
  * and remaps, PaperPlane/retroarch. */
 void pp_ra_saved_cfg_path(char *out, size_t len);

@@ -1009,31 +1009,41 @@ static void name_count(const struct cr_item *item, int op)
 	if (item->count && placed(TI_HOME_COUNT)) item_text(TI_HOME_COUNT, item->count, ROLE.text_dim, op, 0);
 }
 
+/* The width of s in f (NULL: the bitmap font). */
+static int width_in(const struct pp_aafont *f, const char *s)
+{
+	return f ? pp_aa_width(f, s) : (int)pp_utf8_cols(s, strlen(s)) * pp_font_body.w;
+}
+
 /* Hints wider than max px in f (NULL: the bitmap font): the gaps between pairs narrower, as on the footer line
  * (hints.h pp_hints_fit), until they fit or every gap is two spaces (the narrowest, still too wide: drawn cut). The
  * line to draw: hints itself, or buf. */
 static const char *help_fit(const struct pp_aafont *f, const char *hints, int max, char *buf, size_t len)
 {
-#define HELP_W(t) (f ? pp_aa_width(f, t) : (int)pp_utf8_cols(t, strlen(t)) * pp_font_body.w)
-	if (HELP_W(hints) <= max) return hints;
+	if (width_in(f, hints) <= max) return hints;
 	for (int cols = (int)pp_utf8_cols(hints, strlen(hints)) - 1; cols > 0; cols--) {
 		int fits = pp_hints_fit(hints, cols, buf, len);
-		if (HELP_W(buf) <= max) return buf;
+		if (width_in(f, buf) <= max) return buf;
 		if (!fits) return buf; /* every gap at two spaces */
 	}
 	return hints;
-#undef HELP_W
 }
 
 /* The help in its box (themev2.h thm_place: its pos, centred on it, from it or to it by its origin), fitted to
- * thm_help_max; button names in hint_key, the rest in its colour (a message in warning). */
+ * thm_help_max, or the short hints where they do not fit; button names in hint_key, the rest in its colour (a message in
+ * warning). */
 static void help(const struct cr_chrome *ch)
 {
 	if (!ch->hints || !ch->hints[0] || !placed(TI_HOME_HELP)) return;
-	const int h = text_h(TR_HOME_HELP, ch->hints), max = thm_help_max(&g_t, pp_screen.w);
+	const int max = thm_help_max(&g_t, pp_screen.w);
 	char fitted[256];
 	const struct pp_aafont *f = font_for(TR_HOME_HELP, ch->hints); /* the font it is drawn in (NULL: the bitmap font) */
 	const char *hints = ch->message ? ch->hints : help_fit(f, ch->hints, max, fitted, sizeof fitted);
+	if (!ch->message && ch->short_hints && width_in(f, hints) > max) {
+		f = font_for(TR_HOME_HELP, ch->short_hints);
+		hints = help_fit(f, ch->short_hints, max, fitted, sizeof fitted);
+	}
+	const int h = text_h(TR_HOME_HELP, hints);
 	int w = text_w(TR_HOME_HELP, hints);
 	if (w > max) w = max;
 	struct thm_box b;
@@ -1061,6 +1071,7 @@ static void help(const struct cr_chrome *ch)
 		if (n >= sizeof word) n = sizeof word - 1;
 		memcpy(word, s, n);
 		word[n] = 0;
+		if (x + pp_aa_width(f, word) > b.tx + max) return;
 		x = pp_aa_text(f, x, y, word, pp_hints_word_is_button(s, n, first) ? ROLE.hint_key : dim, 256);
 		first = 0;
 		s += n;
@@ -1332,7 +1343,7 @@ static int m_help_width(void *u, const char *hints, int max)
 }
 
 int cr_layout_check(const char *dir, int w, int h, int large, const char *const *titles, int ntitles,
-                    const char *const *hints, int nhints, char *why, size_t whylen)
+                    const char *const *hints, int nhints, const char *const *rhints, int nrhints, char *why, size_t whylen)
 {
 	struct pp_thm t;
 	struct tp_pack pk = { .fd = -1 };
@@ -1400,7 +1411,7 @@ int cr_layout_check(const char *dir, int w, int h, int large, const char *const 
 		snprintf(osd[1], sizeof osd[1], T("Brightness %d"), 10);
 		const char *const clocks[2] = { clock[0], clock[1] }, *const osds[2] = { osd[0], osd[1] };
 		const struct thm_measure m = { f, m_width, m_height, m_covers, m_help_width };
-		const struct thm_texts x = { titles, ntitles, hints, nhints, count, clocks, 2, osds, 2, T("%s \xc2\xb7 %s"), 1 };
+		const struct thm_texts x = { titles, ntitles, hints, nhints, rhints, nrhints, count, clocks, 2, osds, 2, T("%s \xc2\xb7 %s"), 1 };
 		if (thm_home_check(&t, w, h, large, &m, &x, lw, sizeof lw)) {
 			snprintf(why, whylen, "carousel: %s", lw);
 			bad = 1;

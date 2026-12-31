@@ -10,35 +10,15 @@
 #include "port_art.h"
 
 #define MAX_MEDIA 200000u
+#define MORE_RANK 1024 /* past every place's rank in one table */
 
 struct cand {
-	const char *base; /* in names, the file name cut at its last dot */
-	size_t base_len;
-	uint32_t rel;     /* offset in pool of "boxart/x.png" */
+	const char *base; /* the game's name, in the pool: set once the pool no longer moves */
+	uint32_t name;    /* the file's, offset in the pool */
+	uint32_t base_len;
 	int rank;         /* lower wins */
-	unsigned src;     /* the folder it is in */
+	unsigned src;     /* the listing's folder it is for */
 };
-
-struct where {
-	unsigned dir;
-	const char *folder;
-	const char *const exts[4];
-	int kind; /* 0 picture, 1 clip, 2 label, 3 screenshot, 4 3D box, 5 title screen, 6 logo */
-};
-
-/* The order is the rule in media_index.h. rank = position here * 4 + the extension's place. */
-static const struct where g_where[] = {
-	{ MD_BOXART, "boxart", { "png", "jpg", "jpeg", NULL }, 0 },
-	{ MD_MEDIA, ".media", { "png", NULL }, 0 },
-	{ MD_VIDEO, "video", { "mp4", NULL }, 1 },
-	{ MD_VIDEOS, ".videos", { "mp4", NULL }, 1 },
-	{ MD_LABELS, "labels", { "png", "jpg", "jpeg", NULL }, 2 },
-	{ MD_SHOTS, "screenshots", { "png", "jpg", "jpeg", NULL }, 3 },
-	{ MD_BOX3D, "box3d", { "png", "jpg", "jpeg", NULL }, 4 },
-	{ MD_TITLES, "titles", { "png", "jpg", "jpeg", NULL }, 5 },
-	{ MD_LOGOS, "logos", { "png", "jpg", "jpeg", NULL }, 6 },
-};
-#define KINDS 7
 
 struct buf {
 	char *p;
@@ -67,22 +47,6 @@ static long buf_add(struct buf *b, const char *a, const char *c)
 	}
 	b->used += need;
 	return at;
-}
-
-/* port_art.h's pictures, into the pool and the art column. */
-struct port_found {
-	struct buf *pool;
-	struct pp_media_index *ix;
-};
-
-static int port_found(void *ctx, size_t item, const char *rel)
-{
-	struct port_found *pf = ctx;
-	long at = buf_add(pf->pool, rel, NULL);
-	if (at < 0) return -1;
-	pf->ix->art[item] = (uint32_t)at + 1;
-	pf->ix->n_art++;
-	return 0;
 }
 
 /* Case-insensitive, then rank: equal names sort together, the winner first. */
@@ -139,130 +103,139 @@ static const struct cand *find(const struct list *l, const char *key, size_t len
 	return NULL;
 }
 
-int pp_media_index_build(const char *const *dirs, int n, const struct pp_listing *l, struct pp_media_index *out)
+struct build {
+	struct buf pool;
+	struct pp_media_index *ix;
+	struct list lists[PM_KINDS];
+	size_t files;
+};
+
+/* The folder dir, or name in dir: the names added to the pool from now on are of files in it. Its path's offset, or -1. */
+static long add_folder(struct build *b, const char *dir, const char *name)
 {
-	struct buf pool = { NULL, 0, 0 };
-	struct list lists[KINDS];
-	memset(lists, 0, sizeof lists);
+	uint32_t *f = realloc(b->ix->folders, (b->ix->n_folders + 1) * sizeof *f);
+	if (!f) return -1;
+	b->ix->folders = f;
+	const long at = buf_add(&b->pool, dir, name);
+	if (at >= 0) f[b->ix->n_folders++] = (uint32_t)at;
+	return at;
+}
+
+/* The files in m's media folder p, for each place it is (p is the first), are candidates. 0, or -1: no memory. */
+static int read_folder(struct build *b, const struct pp_media_more *m, const struct pp_media_place *p, int rank)
+{
+	char in[4096];
+	if (snprintf(in, sizeof in, "%s%s%s", p->folder, m->sub[0] ? "/" : "", m->sub) >= (int)sizeof in) return 0;
+	const long path = add_folder(b, m->dir, in);
+	if (path < 0) return -1;
+	DIR *d = opendir(b->pool.p + path);
+	struct dirent *e;
+	int rc = 0;
+	while (d && !rc && b->files < MAX_MEDIA && (e = readdir(d))) {
+		long name = -1;
+		if (e->d_type == DT_DIR) continue;
+		for (const struct pp_media_place *q = p; !rc && q->dir == p->dir; q++) {
+			int ext;
+			const size_t n = pp_media_stem(q, e->d_name, &ext);
+			if (!n) continue;
+			if (name < 0) name = buf_add(&b->pool, e->d_name, NULL);
+			const struct cand c = { NULL, (uint32_t)name, (uint32_t)n, rank + (int)(q - m->places) * 4 + ext, (unsigned)m->src };
+			rc = name < 0 ? -1 : add_cand(&b->lists[q->kind], c);
+		}
+		b->files += name >= 0;
+	}
+	if (d) closedir(d);
+	return rc;
+}
+
+static int read_folders(struct build *b, const struct pp_media_more *m, int rank)
+{
+	unsigned last = 0;
+	for (const struct pp_media_place *p = m->places; p->folder; last = p->dir, p++)
+		if (p->dir != last && p->dir & m->dirs && read_folder(b, m, p, rank) < 0) return -1;
+	return 0;
+}
+
+/* port_art.h's pictures, into the pool and the art column. */
+static int port_found(void *ctx, size_t item, const char *rel)
+{
+	struct build *b = ctx;
+	long at = buf_add(&b->pool, rel, NULL);
+	if (at < 0) return -1;
+	b->ix->art[item] = (uint32_t)at + 1;
+	b->ix->n_art++;
+	return 0;
+}
+
+/* Each kind's column and count. */
+struct column { uint32_t **file; unsigned *n; };
+
+static void columns(struct pp_media_index *ix, struct column c[PM_KINDS])
+{
+	c[PM_BOX] = (struct column){ &ix->art, &ix->n_art };
+	c[PM_BOX3D] = (struct column){ &ix->box3d, &ix->n_box3d };
+	c[PM_SHOT] = (struct column){ &ix->shot, &ix->n_shot };
+	c[PM_TITLE] = (struct column){ &ix->title, &ix->n_title };
+	c[PM_LOGO] = (struct column){ &ix->logo, &ix->n_logo };
+	c[PM_LABEL] = (struct column){ &ix->label, &ix->n_label };
+	c[PM_VIDEO] = (struct column){ &ix->video, &ix->n_video };
+}
+
+int pp_media_index_build(const char *const *dirs, int n, const struct pp_media_more *more, int n_more, const struct pp_listing *l,
+                         struct pp_media_index *out)
+{
+	struct build b = { .ix = out };
+	struct column col[PM_KINDS];
+	int rc = 0;
 	memset(out, 0, sizeof *out);
 	out->count = l->count;
-	out->art = calloc(l->count ? l->count : 1, sizeof *out->art);
-	out->video = calloc(l->count ? l->count : 1, sizeof *out->video);
-	out->label = calloc(l->count ? l->count : 1, sizeof *out->label);
-	out->shot = calloc(l->count ? l->count : 1, sizeof *out->shot);
-	out->box3d = calloc(l->count ? l->count : 1, sizeof *out->box3d);
-	out->title = calloc(l->count ? l->count : 1, sizeof *out->title);
-	out->logo = calloc(l->count ? l->count : 1, sizeof *out->logo);
-	if (!out->art || !out->video || !out->label || !out->shot || !out->box3d || !out->title || !out->logo) goto oom;
+	columns(out, col);
+	for (int k = 0; k < PM_KINDS; k++)
+		if (!(*col[k].file = calloc(l->count ? l->count : 1, sizeof **col[k].file))) rc = -1;
 
-	/* Names first, so that the pool does not move once the candidates point into it. */
-	struct { long rel; int kind, rank; unsigned src; } *seen = NULL;
-	size_t n_seen = 0, cap_seen = 0;
-	const size_t wheres = sizeof g_where / sizeof g_where[0];
-	for (size_t k = 0; k < wheres * (size_t)n; k++) {
-		const size_t w = k % wheres, src = k / wheres;
-		if (!(l->src_media[src] & g_where[w].dir)) continue;
-		char path[4096];
-		if (snprintf(path, sizeof path, "%s/%s", dirs[src], g_where[w].folder) >= (int)sizeof path) continue;
-		DIR *d = opendir(path);
-		if (!d) continue;
-		struct dirent *e;
-		while ((e = readdir(d)) && n_seen < MAX_MEDIA) {
-			if (e->d_name[0] == '.' || e->d_type == DT_DIR) continue; /* macOS "._x" too */
-			const char *dot = strrchr(e->d_name, '.');
-			if (!dot || dot == e->d_name) continue;
-			int ext_rank = -1;
-			for (int x = 0; g_where[w].exts[x]; x++)
-				if (!strcasecmp(dot + 1, g_where[w].exts[x])) ext_rank = x;
-			if (ext_rank < 0) continue;
-			long at = buf_add(&pool, g_where[w].folder, e->d_name);
-			if (at < 0) { closedir(d); free(seen); goto oom; }
-			if (n_seen == cap_seen) {
-				cap_seen = cap_seen ? cap_seen * 2 : 256;
-				void *more = realloc(seen, cap_seen * sizeof *seen);
-				if (!more) { closedir(d); free(seen); goto oom; }
-				seen = more;
-			}
-			seen[n_seen].rel = at;
-			seen[n_seen].kind = g_where[w].kind;
-			seen[n_seen].rank = (int)w * 4 + ext_rank;
-			seen[n_seen].src = (unsigned)src;
-			n_seen++;
+	for (int src = 0; !rc && src < n; src++)
+		rc = read_folders(&b, &(struct pp_media_more){ pp_media_places, l->src_media[src], src, dirs[src], "" }, 0);
+	for (int i = 0; !rc && i < n_more; i++) rc = read_folders(&b, &more[i], (i + 1) * MORE_RANK);
+
+	for (int k = 0; !rc && k < PM_KINDS; k++) {
+		struct list *of = &b.lists[k];
+		if (!of->n) continue;
+		for (size_t i = 0; i < of->n; i++) of->c[i].base = b.pool.p + of->c[i].name;
+		qsort(of->c, of->n, sizeof *of->c, cand_cmp);
+		for (size_t i = 0; i < l->count; i++) {
+			const struct pp_item *it = &l->items[i];
+			const struct cand *c = it->is_dir ? NULL : find(of, l->pool + it->off, it->stem, it->src);
+			if (!c) continue;
+			(*col[k].file)[i] = c->name + 1;
+			++*col[k].n;
 		}
-		closedir(d);
 	}
-	for (size_t i = 0; i < n_seen; i++) {
-		const char *rel = pool.p + seen[i].rel;
-		const char *name = strchr(rel, '/') + 1;
-		const char *dot = strrchr(name, '.');
-		struct cand c = { name, (size_t)(dot - name), (uint32_t)seen[i].rel, seen[i].rank, seen[i].src };
-		if (add_cand(&lists[seen[i].kind], c) < 0) { free(seen); goto oom; }
-	}
-	free(seen);
-	for (int k = 0; k < KINDS; k++) if (lists[k].n) qsort(lists[k].c, lists[k].n, sizeof *lists[k].c, cand_cmp);
-
-	for (size_t i = 0; i < l->count; i++) {
-		const struct pp_item *it = &l->items[i];
-		if (it->is_dir) continue;
-		const char *name = l->pool + it->off;
-		const struct cand *a = find(&lists[0], name, it->stem, it->src);
-		const struct cand *v = find(&lists[1], name, it->stem, it->src);
-		const struct cand *b = find(&lists[2], name, it->stem, it->src);
-		const struct cand *sh = find(&lists[3], name, it->stem, it->src);
-		const struct cand *b3 = find(&lists[4], name, it->stem, it->src);
-		const struct cand *ti = find(&lists[5], name, it->stem, it->src);
-		const struct cand *lo = find(&lists[6], name, it->stem, it->src);
-		if (a) { out->art[i] = a->rel + 1; out->n_art++; }
-		if (v) { out->video[i] = v->rel + 1; out->n_video++; }
-		if (b) { out->label[i] = b->rel + 1; out->n_label++; }
-		if (sh) { out->shot[i] = sh->rel + 1; out->n_shot++; }
-		if (b3) { out->box3d[i] = b3->rel + 1; out->n_box3d++; }
-		if (ti) { out->title[i] = ti->rel + 1; out->n_title++; }
-		if (lo) { out->logo[i] = lo->rel + 1; out->n_logo++; }
-	}
-	for (int k = 0; k < KINDS; k++) {
-		free(lists[k].c);
-		lists[k].c = NULL;
-	}
-	/* Ports: the scripts without a picture of the user's get their port's own (port_art.h). The candidates above
-	 * point into the pool, so this comes after them: the pool may move now. */
-	if (l->media_dirs & MD_PORT_DIRS) {
-		struct port_found pf = { &pool, out };
-		if (pp_port_art_find(dirs[0], l, out->art, port_found, &pf) < 0) goto oom;
-	}
-	out->pool = pool.p;
-	return 0;
-oom:
-	for (int k = 0; k < KINDS; k++) free(lists[k].c);
-	free(pool.p);
-	free(out->art);
-	free(out->video);
-	free(out->label);
-	free(out->shot);
-	free(out->box3d);
-	free(out->title);
-	free(out->logo);
-	memset(out, 0, sizeof *out);
-	return -1;
+	for (int k = 0; k < PM_KINDS; k++) free(b.lists[k].c);
+	/* Ports: the scripts without a picture of the user's get their port's own (port_art.h). The pool may move again. */
+	if (!rc && l->media_dirs & MD_PORT_DIRS &&
+	    (add_folder(&b, dirs[0], NULL) < 0 || pp_port_art_find(dirs[0], l, out->art, port_found, &b) < 0))
+		rc = -1;
+	out->pool = b.pool.p;
+	if (rc) pp_media_index_free(out);
+	return rc;
 }
 
 void pp_media_index_free(struct pp_media_index *ix)
 {
-	free(ix->art);
-	free(ix->video);
-	free(ix->label);
-	free(ix->shot);
-	free(ix->box3d);
-	free(ix->title);
-	free(ix->logo);
+	struct column col[PM_KINDS];
+	columns(ix, col);
+	for (int k = 0; k < PM_KINDS; k++) free(*col[k].file);
+	free(ix->folders);
 	free(ix->pool);
 	memset(ix, 0, sizeof *ix);
 }
 
-void pp_media_index_path(const struct pp_media_index *ix, const char *dir, uint32_t rel, char *out, size_t len)
+void pp_media_index_path(const struct pp_media_index *ix, uint32_t file, char *out, size_t len)
 {
 	out[0] = 0;
-	if (!rel) return;
-	int n = snprintf(out, len, "%s/%s", dir, ix->pool + rel - 1);
+	if (!file) return;
+	size_t f = ix->n_folders - 1;
+	while (ix->folders[f] >= file) f--;
+	int n = snprintf(out, len, "%s/%s", ix->pool + ix->folders[f], ix->pool + file - 1);
 	if (n < 0 || (size_t)n >= len) out[0] = 0;
 }

@@ -237,9 +237,10 @@ static int parse_own(struct gamelist *g, char *text, size_t len)
 		if (k == X_SKIP) continue;
 		if (k == X_OPEN || k == X_EMPTY) {
 			if (depth == 0) {
-				if (root || closed || k == X_EMPTY || !is(name, nlen, "gameList")) goto bad;
-				root = 1;
-			} else if (depth == 1 && is(name, nlen, "game")) {
+				if (root || k == X_EMPTY) goto bad;
+				root = is(name, nlen, "gameList");
+				if (!root && !is(name, nlen, "alternativeEmulator")) goto bad;
+			} else if (root && depth == 1 && is(name, nlen, "game")) {
 				game = 1;
 				game_start = a;
 				path[0] = 0;
@@ -266,7 +267,7 @@ static int parse_own(struct gamelist *g, char *text, size_t len)
 			game = 0;
 			if (path[0] && add_game(g, path, game_start, b)) goto bad;
 		}
-		if (depth == 0) {
+		if (depth == 0 && root) {
 			g->close_at = a;
 			closed = 1;
 		}

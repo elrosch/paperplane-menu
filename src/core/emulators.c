@@ -10,15 +10,52 @@ static const char *const ex_arqgba[] = { "gba", "bin", NULL };
 static const char *const ex_supafaust[] = { "sfc", "smc", "swc", "fig", NULL };
 static const char *const ex_arqsnes[] = { "sfc", "smc", "bs", "st", NULL };
 
+static const char *const ex_arqm68k[] = { "adf", "ipf", "lha", "cue", "ccd", "chd", "iso", "mds", "m3u", "7z", NULL };
+
+/* Drawn at the console's size and scaled up by the GPU. Names and values: the core's
+ * libretro/libretro_core_options.h (CORE_NAME "mupen64plus"). */
+#define MUPEN_OPTIONS \
+	"mupen64plus-rdp-plugin = \"gliden64\"\n" \
+	"mupen64plus-rsp-plugin = \"hle\"\n" \
+	"mupen64plus-cpucore = \"dynamic_recompiler\"\n" \
+	"mupen64plus-43screensize = \"640x480\"\n" \
+	"mupen64plus-aspect = \"4:3\"\n" \
+	"mupen64plus-EnableNativeResFactor = \"1\"\n" \
+	"mupen64plus-ThreadedRenderer = \"True\"\n" \
+	"mupen64plus-FrameDuping = \"True\"\n" \
+	"mupen64plus-EnableCopyColorToRDRAM = \"Async\"\n" \
+	"mupen64plus-EnableCopyDepthToRDRAM = \"Software\"\n" \
+	"mupen64plus-EnableHWLighting = \"True\"\n" \
+	"mupen64plus-EnableLegacyBlending = \"False\"\n" \
+	"mupen64plus-EnableNativeResTexrects = \"Optimized\"\n" \
+	"mupen64plus-BackgroundMode = \"Stripped\"\n" \
+	"mupen64plus-HybridFilter = \"False\"\n" \
+	"mupen64plus-pak1 = \"memory\"\n"
+
+/* The left stick is the mouse, as in PUAE, so that the D-pad as a stick is one too; and PUAE's keys (systems.c). */
+#define ARQM68K_OPTIONS \
+	"arq_m68k_left_stick_dpad = \"disabled\"\n" \
+	"arq_m68k_key_x = \"Left Alt\"\n" \
+	"arq_m68k_key_y = \"Space\"\n" \
+	"arq_m68k_key_l = \"Esc\"\n" \
+	"arq_m68k_key_r = \"F1\"\n" \
+	"arq_m68k_key_start = \"Return\"\n"
+
 static const struct pp_emulator g_rows[] = {
-	{ "GBA",  "mgba",       "mGBA",               "mgba_libretro.so",               ex_mgba,      0 },
-	{ "GBA",  "gpsp",       "gpSP",               "gpsp_libretro.so",               NULL,         0 },
-	{ "GBA",  "arqgba",     "arqGBA",             "arq_gba_libretro.so",            ex_arqgba,    PP_EMU_F_CASUAL },
-	{ "SNES", "snes9x",     "Snes9x",             "snes9x_libretro.so",             NULL,         0 },
-	{ "SNES", "supafaust",  "Supafaust",          "mednafen_supafaust_libretro.so", ex_supafaust, PP_EMU_F_CASUAL },
-	{ "SNES", "arqsnes",    "arqSNES",            "arq_snes_libretro.so",           ex_arqsnes,   PP_EMU_F_CASUAL },
-	{ "PSP",  "standalone", "PPSSPP",             NULL,                             NULL,         0 },
-	{ "PSP",  "retroarch",  "PPSSPP (RetroArch)", "ppsspp_libretro.so",             NULL,         0 },
+	{ "GBA",   "mgba",       "mGBA",               "mgba_libretro.so",               ex_mgba,      0, NULL },
+	{ "GBA",   "gpsp",       "gpSP",               "gpsp_libretro.so",               NULL,         0, NULL },
+	{ "GBA",   "arqgba",     "arqGBA",             "arq_gba_libretro.so",            ex_arqgba,    PP_EMU_F_CASUAL, NULL },
+	{ "SNES",  "snes9x",     "Snes9x",             "snes9x_libretro.so",             NULL,         0, NULL },
+	{ "SNES",  "supafaust",  "Supafaust",          "mednafen_supafaust_libretro.so", ex_supafaust, PP_EMU_F_CASUAL, NULL },
+	{ "SNES",  "arqsnes",    "arqSNES",            "arq_snes_libretro.so",           ex_arqsnes,   PP_EMU_F_CASUAL, NULL },
+	{ "N64",   "parallel",   "ParaLLEl N64",       "parallel_n64_libretro.so",       NULL,         0, NULL },
+	{ "N64",   "mupen",      "Mupen64Plus-Next",   "mupen64plus_next_libretro.so",   NULL,         0, MUPEN_OPTIONS },
+	{ "PSP",   "standalone", "PPSSPP",             NULL,                             NULL,         0, NULL },
+	{ "PSP",   "retroarch",  "PPSSPP (RetroArch)", "ppsspp_libretro.so",             NULL,         0, NULL },
+	{ "AMIGA", "puae2021",   "PUAE 2021",          "puae2021_libretro.so",           NULL,         0, NULL },
+	{ "AMIGA", "arqm68k",    "arqM68K",            "arq_m68k_libretro.so",           ex_arqm68k,   0, ARQM68K_OPTIONS },
+	{ "NDS",   "dsperate",   "DSperate",           "dsperate_libretro.so",           NULL,         PP_EMU_F_CASUAL, NULL },
+	{ "NDS",   "arqnds",     "arqNDS",             "arq_nds_libretro.so",            NULL,         PP_EMU_F_CASUAL, "arq_nds_layout = \"large-small\"\n" },
 };
 #define ROWS ((int)(sizeof g_rows / sizeof g_rows[0]))
 
@@ -98,6 +135,11 @@ static const struct {
 	{ "arq_gba_libretro.so",            "arqGBA",            "" },
 	{ "mednafen_supafaust_libretro.so", "Beetle Supafaust",  "" },
 	{ "arq_snes_libretro.so",           "arqSNES",           "" },
+	{ "mupen64plus_next_libretro.so",   "Mupen64Plus-Next",  "" },
+	{ "puae2021_libretro.so",           "PUAE 2021",         "" },
+	{ "arq_m68k_libretro.so",           "arqM68K",           "" },
+	{ "dsperate_libretro.so",           "DSperate",          "" },
+	{ "arq_nds_libretro.so",            "arqNDS",            "" },
 };
 #define CORES (sizeof g_cores / sizeof g_cores[0])
 

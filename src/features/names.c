@@ -163,19 +163,16 @@ fail:
 struct made { uint8_t *b; size_t len; char path[700]; };
 struct pp_names_save { int n; struct made m[PP_LIST_DIRS]; };
 
-/* The index of the gamelist src, made in memory: its table into t and its bytes into m. 0, or -1. */
-static int make(const char *src, const struct ppi_stamp *st, struct ppi_table *t, struct made *m)
+/* The index of the gamelists f, made in memory: its table into t and its bytes into m. 0, or -1. */
+static int make(const struct ppi_files *f, const struct ppi_stamp *st, struct ppi_table *t, struct made *m)
 {
-	struct gamelist g;
-	if (gl_load(&g, src)) return -1;
-	m->b = ppi_make(&g, st, &m->len);
-	gl_free(&g);
+	m->b = ppi_from(f, st, &m->len);
 	if (m->b && ppi_parse(m->b, m->len, m->len, t) == 0) return 0;
 	free(m->b);
 	return -1;
 }
 
-/* The index on the card at path, when it is the gamelist's of the stamp st: into t. */
+/* The index on the card at path, when it is the gamelists' of the stamp st: into t. */
 static int current(const char *path, const struct ppi_stamp *st, struct ppi_table *t)
 {
 	int fd;
@@ -184,22 +181,24 @@ static int current(const char *path, const struct ppi_stamp *st, struct ppi_tabl
 	return 1;
 }
 
-/* The table of the folder dir (its name under games/Roms, len bytes) into t: 1, or 0 for none. An index that had to be
- * made is put in *w, and the lock then stays held until pp_names_save. */
-static int table_of(const char *games, const struct pp_system *sys, const char *dir, int len, struct ppi_table *t,
-                    struct pp_names_save **w)
+/* The table of the folder dir (its name under games/Roms, len bytes) into t: 1, or 0 for none; *there 1 when it has a
+ * gamelist. An index that had to be made is put in *w, and the lock then stays held until pp_names_save. */
+static int table_of(const char *games, const char *texts, const struct pp_system *sys, const char *dir, int len,
+                    struct ppi_table *t, struct pp_names_save **w, int *there)
 {
 	/* The gamelists no index can be made from, by their stamp: not read again for each folder. */
 	static struct { char id[PP_FOLDER_NAME]; struct ppi_stamp st; } bad[PP_MAX_SYSTEMS];
 	static unsigned n_bad;
-	char folder[PP_FOLDER_NAME], buf[PP_FOLDER_NAME], src[900], path[700];
+	char folder[PP_FOLDER_NAME], buf[PP_FOLDER_NAME], path[700];
+	struct ppi_files src;
 	struct ppi_stamp st;
 	if (len >= (int)sizeof folder) return 0;
 	snprintf(folder, sizeof folder, "%.*s", len, dir);
 	const char *id = pp_folder_index(sys, folder, buf, sizeof buf);
-	snprintf(src, sizeof src, "%s/Roms/%s/gamelist.xml", games, folder);
+	ppi_files_of(games, texts, folder, &src);
 	ppi_path(games, id, path, sizeof path);
-	if (ppi_stamp_of(src, &st)) return 0;
+	if (ppi_stamp_of(&src, &st)) return 0;
+	*there = 1;
 	for (unsigned i = 0; i < n_bad && i < PP_MAX_SYSTEMS; i++)
 		if (!strcmp(bad[i].id, id) && ppi_same_stamp(&bad[i].st, &st)) return 0;
 	if (current(path, &st, t)) return 1;
@@ -215,7 +214,7 @@ static int table_of(const char *games, const struct pp_system *sys, const char *
 		}
 	}
 	struct made *m = &(*w)->m[(*w)->n];
-	if (make(src, &st, t, m) == 0) {
+	if (make(&src, &st, t, m) == 0) {
 		snprintf(m->path, sizeof m->path, "%s", path);
 		(*w)->n++;
 		return 1;
@@ -226,8 +225,8 @@ static int table_of(const char *games, const struct pp_system *sys, const char *
 	return 0;
 }
 
-struct pp_names_save *pp_names_list(const char *games, const struct pp_system *sys, const char *const *paths, int n,
-                                    struct pp_listing *l)
+struct pp_names_save *pp_names_list(const char *games, const char *texts, const struct pp_system *sys,
+                                    const char *const *paths, int n, struct pp_listing *l)
 {
 	const uint64_t t0 = pp_now_ms();
 	struct pp_names_save *w = NULL;
@@ -240,8 +239,11 @@ struct pp_names_save *pp_names_list(const char *games, const struct pp_system *s
 	for (int i = 0; l->count && i < n; i++) {
 		size_t len;
 		const char *rest, *folder = pp_roms_split(games, paths[i], &len, &rest);
-		if (!folder || (!*rest && !(l->gamelist >> i & 1u))) continue; /* a system's folder: its listing saw none */
-		if (!table_of(games, sys, folder, (int)len, &t[i], &w)) continue;
+		if (!folder || (!*rest && !texts[0] && !(l->gamelist >> i & 1u))) continue; /* a system's folder: its listing saw none */
+		int there = 0;
+		const int got = table_of(games, texts, sys, folder, (int)len, &t[i], &w, &there);
+		if (there && texts[0]) l->gamelist |= 1u << i;
+		if (!got) continue;
 		src[i].t = &t[i];
 		src[i].sub = rest;
 		any = 1;

@@ -37,7 +37,10 @@ CORES = [("gpsp_libretro.so", "libretro-gpsp"), ("gambatte_libretro.so", "libret
          ("stella_libretro.so", "libretro-stella"), ("handy_libretro.so", "libretro-handy"),
          ("parallel_n64_libretro.so", "libretro-parallel-n64"), ("flycastvl_libretro.so", "libretro-flycastvl"),
          ("ppsspp_libretro.so", "libretro-ppsspp"), ("arq_gba_libretro.so", "libretro-arqgba"),
-         ("arq_snes_libretro.so", "libretro-arqsnes"), ("mednafen_supafaust_libretro.so", "libretro-supafaust")]
+         ("arq_snes_libretro.so", "libretro-arqsnes"), ("mednafen_supafaust_libretro.so", "libretro-supafaust"),
+         ("mupen64plus_next_libretro.so", "libretro-mupen64plus-next"), ("puae2021_libretro.so", "libretro-puae2021"),
+         ("arq_m68k_libretro.so", "libretro-arqm68k"), ("dsperate_libretro.so", "libretro-dsperate"),
+         ("arq_nds_libretro.so", "libretro-arqnds")]
 CORE_ORDER = [f for f, _ in CORES]
 CORE_PACKAGE = dict(CORES)
 # The name each core gives RetroArch (retro_get_system_info's library_name): RetroArch looks for the core's own
@@ -53,7 +56,10 @@ CORE_LIBRARY_NAME = {"gpsp_libretro.so": "gpSP", "gambatte_libretro.so": "Gambat
                      "fbneo_libretro.so": "FinalBurn Neo", "stella_libretro.so": "Stella", "handy_libretro.so": "Handy",
                      "parallel_n64_libretro.so": "ParaLLEl N64", "flycastvl_libretro.so": "Flycast",
                      "ppsspp_libretro.so": "PPSSPP", "arq_gba_libretro.so": "arqGBA",
-                     "arq_snes_libretro.so": "arqSNES", "mednafen_supafaust_libretro.so": "Beetle Supafaust"}
+                     "arq_snes_libretro.so": "arqSNES", "mednafen_supafaust_libretro.so": "Beetle Supafaust",
+                     "mupen64plus_next_libretro.so": "Mupen64Plus-Next", "puae2021_libretro.so": "PUAE 2021",
+                     "arq_m68k_libretro.so": "arqM68K", "dsperate_libretro.so": "DSperate",
+                     "arq_nds_libretro.so": "arqNDS"}
 # A core's files for the image's system folder, from its package: the archive, staged into the chip's SYSTEM_OUT, whose
 # files the packer puts under system/ (/frontend/paperplane/system on the image). FinalBurn Neo's: its sets' names and
 # high score file (the menu's setnames.c, main.c hiscore_file); PPSSPP's: RetroArch's system folder for PSP (systems.c

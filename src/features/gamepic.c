@@ -34,13 +34,18 @@ void gp_choose(int choice, const char *const path[GP_KINDS], char *out, size_t l
 	if (n < 0 || (size_t)n >= len) out[0] = 0;
 }
 
+static unsigned kind_dirs(int k)
+{
+	static const unsigned char kind[GP_KINDS] = { PM_BOX, PM_BOX3D, PM_SHOT, PM_TITLE, PM_LOGO };
+	return pp_media_kind_dirs(kind[k]) | (k == GP_BOXART ? MD_PORT_DIRS : 0);
+}
+
 unsigned gp_dirs(int choice)
 {
-	static const unsigned dirs[GP_KINDS] = { MD_ART_DIRS, MD_BOX3D, MD_SHOTS, MD_TITLES, MD_LOGOS };
 	unsigned d = 0;
 	if (choice < 0 || choice >= GP_COUNT) choice = GP_BOXART;
-	if (choice < GP_KINDS) return dirs[choice];
+	if (choice < GP_KINDS) return kind_dirs(choice);
 	for (int i = 0; i < 3; i++)
-		if (g_mix[choice - GP_KINDS][i] >= 0) d |= dirs[g_mix[choice - GP_KINDS][i]];
+		if (g_mix[choice - GP_KINDS][i] >= 0) d |= kind_dirs(g_mix[choice - GP_KINDS][i]);
 	return d;
 }

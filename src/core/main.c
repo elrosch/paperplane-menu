@@ -977,6 +977,8 @@ static int repeats(enum pp_btn b)
 	case B_L1: case B_R1: case B_L2: case B_R2:
 	case B_VOLUP: case B_VOLDOWN:
 		return 1;
+	case B_B: /* the search's keyboard deletes with it */
+		return pp_ui_search_typing();
 	default:
 		return 0;
 	}
@@ -1742,24 +1744,27 @@ static int emu_there(const struct pp_system *sys, const struct pp_emulator *emu)
 	return pp_emu_program(sys, emu, path, sizeof path) == 0;
 }
 
-/* A system's own core options, written once with what it needs. Later changes, made in RetroArch
- * or by RetroArch itself, are kept, but for the one line the system always keeps (systems.h
+/* The core options of a system, or of an emulator that needs others, written once with what they need. Later changes,
+ * made in RetroArch or by RetroArch itself, are kept, but for the one line the system always keeps (systems.h
  * pp_system_kept_option), added to a file from before and put back after a change. An empty file is written again:
- * a power cut before a new file's delayed write-back leaves it empty on vfat. */
-static void core_options_file(const struct pp_system *sys, char *out, size_t len)
+ * a power cut before a new file's delayed write-back leaves it empty on vfat. 0, or -1: neither needs any. */
+static int core_options_file(const struct pp_system *sys, const struct pp_emulator *emu, char *out, size_t len)
 {
+	const int own = emu && emu->options;
+	const char *options = own ? emu->options : sys->core_options;
 	struct stat st;
-	snprintf(out, len, "%s/PaperPlane/core-options-%s.cfg", pp_games_root(), sys->key);
-	if (stat(out, &st) == 0 && st.st_size > 0) {
-		const char *kept = pp_system_kept_option(sys);
-		if (kept && pp_options_keep(out, kept) < 0) pp_log("core options %s: %s", out, strerror(errno));
-		return;
+	if (!options) return -1;
+	snprintf(out, len, "%s/PaperPlane/core-options-%s%s%s.cfg", pp_games_root(), sys->key, own ? "-" : "", own ? emu->word : "");
+	if (stat(out, &st) != 0 || !st.st_size) {
+		const int fd = open(out, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+		if (fd < 0) { pp_log("core options %s: %s", out, strerror(errno)); return 0; }
+		const size_t n = strlen(options);
+		if (write(fd, options, n) != (ssize_t)n) pp_log("core options %s: short write", out);
+		close(fd);
 	}
-	int fd = open(out, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
-	if (fd < 0) { pp_log("core options %s: %s", out, strerror(errno)); return; }
-	size_t n = strlen(sys->core_options);
-	if (write(fd, sys->core_options, n) != (ssize_t)n) pp_log("core options %s: short write", out);
-	close(fd);
+	const char *kept = pp_system_kept_option(sys, emu ? emu->core : sys->core, pp_screen.w, pp_screen.h);
+	if (kept && pp_options_keep(out, kept) < 0) pp_log("core options %s: %s", out, strerror(errno));
+	return 0;
 }
 
 /* fd has nothing but the beginning of in: a copy that was cut off. */
@@ -1926,10 +1931,8 @@ static const char *write_runtime_cfg(const struct pp_launch_req *req)
 			n += snprintf(text + n, sizeof text - (size_t)n, "savefile_directory = \"%s\"\nsavestate_directory = \"%s\"\n",
 			              saves, states);
 	}
-	if (sys && sys->core_options) {
-		core_options_file(sys, dir, sizeof dir);
+	if (sys && core_options_file(sys, g_game_emu, dir, sizeof dir) == 0)
 		n += snprintf(text + n, sizeof text - (size_t)n, "core_options_path = \"%s\"\n", dir);
-	}
 	/* The system's own RetroArch settings (systems.c: Dreamcast's sound driver). */
 	const char *sys_ra = sys ? pp_system_ra_settings(sys) : NULL;
 	if (sys_ra) n += snprintf(text + n, sizeof text - (size_t)n, "%s", sys_ra);
@@ -5618,8 +5621,9 @@ static void handle_key(const struct pp_key_event *e)
 			return;
 		}
 		if (e->btn == B_F) g_f_alone = 1;
+		const int again = repeats(e->btn); /* on the screen it was pressed on too: B out of the games found deletes no text */
 		handle_press(e->btn, 0);
-		if (repeats(e->btn)) {
+		if (again && repeats(e->btn)) {
 			g_repeat_btn = e->btn;
 			g_repeat_since = pp_now_ms();
 			g_repeat_next = g_repeat_since + (vol_key(e->btn) ? VOL_REPEAT_FIRST_MS : REPEAT_FIRST_MS);

@@ -103,6 +103,11 @@ def stalled(p, word, ms):
 GAVE_UP = re.compile(r"^script: .*(?:gave up after|not there after) .*$", re.M)
 
 
+def bios_files(games):
+    """What is in Bios beside the Amiga's folder, which the menu makes."""
+    return [n for n in os.listdir(os.path.join(games, "Bios")) if n != "amiga"]
+
+
 class MenuTimeout(subprocess.TimeoutExpired):
     """A menu run past its time limit: the message ends with the script's last line on stderr (input_fake.c's
     "script: ..."), which names the wait that had not ended, if any."""
@@ -264,7 +269,7 @@ GBA_STATES = "States", "gba", "mGBA"  # of the emulator GBA games start in witho
 # One folder per system of the chip's list, in its order, with an extension each accepts (src/core/systems.c).
 EXT = {"GBA": "gba", "GBC": "gbc", "GB": "gb", "SGB": "gb", "NES": "nes", "SNES": "sfc", "N64": "z64", "MD": "md",
        "SMS": "sms", "GG": "gg", "SG1000": "sg", "SEGACD": "cue", "32X": "32x", "DC": "chd", "PS": "chd", "PSP": "iso",
-       "PCE": "pce", "ARCADE": "zip", "NEOGEO": "zip", "NGP": "ngp", "NGPC": "ngc", "WSC": "wsc", "WS": "ws", "SUPA": "sv",
+       "PCE": "pce", "AMIGA": "adf", "NDS": "nds", "ARCADE": "zip", "NEOGEO": "zip", "NGP": "ngp", "NGPC": "ngc", "WSC": "wsc", "WS": "ws", "SUPA": "sv",
        "A2600": "a26", "LYNX": "lnx", "PKM": "min", "PICO8": "p8"}
 # The game systems of the chip's list. Ports (last on it since Linux 7.2) shows only with a script in Roms/ports, which
 # these cards do not have: tests/test_rk3326_ports.py and test_ports.py have Ports.
@@ -1510,6 +1515,48 @@ class TestPreview(Base):
         r = self.menu.go("waitall\npress A\nwait\nsnap list\nquit\n")
         self.assertNotIn("game_info", r.stdout)
 
+    def test_texts_kept_apart_from_the_games(self):
+        """ES-DE/gamelists/<system>/gamelist.xml: alone it gives the preview; the folder's own wins where it says something,
+        and the games it does not know keep theirs."""
+        theirs = os.path.join(self.games, "ES-DE", "gamelists", "gba", "gamelist.xml")
+        os.remove(self.list)
+        gamelist(theirs, [("Advance Wars.gba", "0.9", self.LONG, "20010910T000000"), ("Sub/Zelda.gba", "", "A short one.")])
+        with open(theirs, "rb") as fh:
+            before = fh.read()
+        script = ("waitall\npress A\nwait\nwaitinfo\npress DOWN\nwaitinfo\nsnap aw\npress DOWN\nwaitinfo\nsnap gs\n"
+                  "press UP\npress UP\npress A\nwait\nwaitinfo\nsnap sub\nquit\n")
+        r = self.menu.go(script)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertRegex(r.stdout, r"names system=GBA state=made ")
+        self.assertRegex(r.stdout, r"game_info system=GBA state=read games=2 ")
+        self.assertNotIn("media_helper_start", r.stdout)
+        self.assertGreater(self.inked("aw", SYNOPSIS), 500)
+        self.assertGreater(self.inked("aw", AFTER_STARS), 50)
+        self.assertGreater(self.inked("sub", SYNOPSIS), 50)
+        self.assertEqual(self.inked("gs", RATING) + self.inked("gs", SYNOPSIS), 0)
+        row = 52 + 34 + 5
+        self.assertEqual(self.px("aw", 600, row), tuple(BG))
+        alone = self.pixels("aw")
+        # The folder's own now has a synopsis for one game and a rating for another.
+        gamelist(self.list, [("Advance Wars.gba", "", "Ours."), ("Golden Sun.gba", "0.5", "")])
+        r = self.menu.go(script)
+        self.assertRegex(r.stdout, r"names system=GBA state=made ")
+        self.assertRegex(r.stdout, r"game_info system=GBA state=read games=3 ")
+        self.assertLess(self.inked("aw", SYNOPSIS), 500)
+        self.assertGreater(self.inked("aw", SYNOPSIS), 0)
+        x, y, w, h = RATING
+        rating = lambda p: [p[(k * 720 + x) * 4:(k * 720 + x + w) * 4] for k in range(y, y + h)]  # noqa: E731
+        self.assertEqual(rating(self.pixels("aw")), rating(alone))
+        self.assertGreater(self.inked("gs", RATING), 50)
+        self.assertGreater(self.inked("sub", SYNOPSIS), 50)
+        r = self.menu.go(script)
+        self.assertNotRegex(r.stdout, "state=(made|built)")
+        with open(theirs, "rb") as fh:
+            self.assertEqual(fh.read(), before)
+
+    def px(self, name, x, y):
+        return tuple(self.pixels(name)[(y * 720 + x) * 4:(y * 720 + x) * 4 + 3])
+
     def test_a_refused_gamelist_is_tried_once(self):
         touch(self.list, b"<gameList><game><path>./Advance Wars.gba</path>")
         r = self.menu.go("waitall\npress A\nwait\nwaitinfo\npress DOWN\nwaitinfo\nsnap a\npress B\npress A\nwait\nwaitinfo\n"
@@ -1981,6 +2028,291 @@ class TestMedia(Base):
         r = self.go("waitall\npress A\nwait\nwaitart\npress START\nsnap settings\npress START\nsleep 300\nquit\n")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("art_stats decoded=1 ", r.stdout)
+
+    def test_pictures_and_clips_another_system_scraped(self):
+        """images/ and videos/ as EmulationStation fills them, also for a game in a folder below; they are no folders of
+        games, and nothing in them changes."""
+        red, green, blue = (0xE0, 0x30, 0x20, 0xFF), (0x20, 0xC0, 0x30, 0xFF), (0x20, 0x40, 0xE0, 0xFF)
+        images = os.path.join(self.gba, "images")
+        touch(os.path.join(self.gba, "Hacks", "Metroid Hack.gba"))
+        png(os.path.join(images, "Advance Wars-thumb.png"), 200, 300, red)
+        png(os.path.join(images, "Advance Wars-image.png"), 240, 160, green)
+        png(os.path.join(images, "Metroid Hack-thumb.png"), 200, 300, blue)
+        png(os.path.join(images, "Zelda-cartridge.png"), 200, 300, blue)
+        os.makedirs(os.path.join(self.gba, "videos"))
+        shutil.copy(self.media("clip-320x240.mp4"), os.path.join(self.gba, "videos", "Golden Sun-video.mp4"))
+        tree = lambda: sorted(os.path.join(d, f) for d, _, fs in os.walk(self.gba) for f in fs)  # noqa: E731
+        before = tree()
+        # Hacks, Advance Wars, Golden Sun, Metroid, Zelda.
+        r = self.go("waitall\npress A\nwait\npress DOWN\nwaitart\nsnap aw\npress DOWN\nwaitclip\nsnap gs\npress UP\npress UP\n"
+                    "press A\nwait\nwaitart\nsnap hack\nquit\n")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertRegex(r.stdout, r"folder_read items=5 ms=\d+ path=\S+/gba\n")
+        self.assertRegex(r.stdout, r"media_index art=1 video=1 dirs=0xc00 ms=\d+ path=\S+/gba\n")
+        self.assertRegex(r.stdout, r"media_index art=1 video=0 dirs=0xc00 ms=\d+ path=\S+/gba/Hacks\n")
+        self.assertEqual(len(re.findall(r" folder_read .*/gba/Hacks\n", r.stdout)), 1)  # its system was read before it
+        self.assertEqual(self.px("aw", *ART_MID), (red[2], red[1], red[0]))
+        self.assertNotEqual(self.px("gs", *ART_MID), COL_BG)
+        self.assertEqual(self.px("hack", *ART_MID), (blue[2], blue[1], blue[0]))
+        self.settings("game_picture=screenshot\n")
+        r = self.go("waitall\npress A\nwait\npress DOWN\nwaitart\nsnap aw\npress UP\npress A\nwait\nwaitworker\nsnap hack\nquit\n")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(self.px("aw", *ART_MID), (green[2], green[1], green[0]))
+        self.assertEqual(self.px("hack", *ART_MID), COL_BG)  # none: nothing stands in
+        self.assertEqual(tree(), before)
+
+    def test_a_game_the_search_finds_shows_its_picture(self):
+        """In a folder below its system's, whose images/ has the picture."""
+        blue = (0x20, 0x40, 0xE0, 0xFF)
+        touch(os.path.join(self.gba, "Hacks", "Metroid Hack.gba"))
+        png(os.path.join(self.gba, "images", "Metroid Hack-thumb.png"), 200, 300, blue)
+        r = self.go("waitall\npress X\nwait\nwaitworker\n" + TestSearch.typed("metroid hack")[0] +
+                    "press START\nwaitart\nsnap found\nquit\n")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(self.px("found", *ART_MID), (blue[2], blue[1], blue[0]))
+
+    def test_imgs_after_the_other_places(self):
+        red, green, blue = (0xE0, 0x30, 0x20, 0xFF), (0x20, 0xC0, 0x30, 0xFF), (0x20, 0x40, 0xE0, 0xFF)
+        for folder, name, c in (("Imgs", "Advance Wars", red), ("Imgs", "Golden Sun", red), ("images", "Golden Sun-thumb", green),
+                                ("Imgs", "Metroid", red), ("images", "Metroid-thumb", green), ("boxart", "Metroid", blue)):
+            png(os.path.join(self.gba, folder, name + ".png"), 200, 300, c)
+        r = self.go("waitall\npress A\nwait\nwaitart\nsnap aw\npress DOWN\nwaitart\nsnap gs\npress DOWN\nwaitart\nsnap me\nquit\n")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("folder_read items=4 ", r.stdout)
+        for snap, c in (("aw", red), ("gs", green), ("me", blue)):
+            self.assertEqual(self.px(snap, *ART_MID), (c[2], c[1], c[0]), snap)
+
+    RED, GREEN, BLUE = (0xE0, 0x30, 0x20, 0xFF), (0x20, 0xC0, 0x30, 0xFF), (0x20, 0x40, 0xE0, 0xFF)
+
+    def shows(self, name, colour):
+        self.assertEqual(self.px(name, *ART_MID), (colour[2], colour[1], colour[0]), name)
+
+    def test_pictures_and_clips_kept_apart_from_the_games(self):
+        """ES-DE/downloaded_media/<system>/<kind>, the game's own folder again below it. A system with nothing else has the
+        art area, also for a game without a picture; ES-DE's place comes before downloaded_media/, and nothing changes."""
+        touch(os.path.join(self.gba, "Hacks", "Metroid Hack.gba"))
+        tree = os.path.join(self.games, "ES-DE", "downloaded_media", "gba")
+        png(os.path.join(tree, "covers", "Advance Wars.png"), 200, 300, self.RED)
+        png(os.path.join(tree, "screenshots", "Advance Wars.png"), 240, 160, self.GREEN)
+        png(os.path.join(tree, "covers", "Hacks", "Metroid Hack.png"), 200, 300, self.BLUE)
+        png(os.path.join(tree, "covers", "Metroid Hack.png"), 200, 300, self.RED)
+        png(os.path.join(self.games, "downloaded_media", "gba", "covers", "Zelda.png"), 200, 300, self.BLUE)
+        os.makedirs(os.path.join(tree, "videos"))
+        shutil.copy(self.media("clip-320x240.mp4"), os.path.join(tree, "videos", "Golden Sun.mp4"))
+        paths = lambda: (os.path.join(d, f) for top in ("ES-DE", "downloaded_media")  # noqa: E731
+                         for d, _, fs in os.walk(os.path.join(self.games, top)) for f in fs)
+        files = lambda: sorted((p, os.stat(p).st_mtime_ns) for p in paths())  # noqa: E731
+        before = files()
+        # Hacks, Advance Wars, Golden Sun, Metroid, Zelda.
+        r = self.go("waitall\npress A\nwait\npress DOWN\nwaitart\nsnap aw\npress DOWN\nwaitclip\nsnap gs\npress DOWN\npress DOWN\n"
+                    "waitworker\nsnap zelda\n" + "press UP\n" * 4 + "press A\nwait\nwaitart\nsnap hack\nquit\n")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertRegex(r.stdout, r"media_index art=1 video=1 dirs=0x4a000 ms=\d+ path=\S+/gba\n")
+        self.assertRegex(r.stdout, r"media_index art=1 video=0 dirs=0x4a000 ms=\d+ path=\S+/gba/Hacks\n")
+        self.shows("aw", self.RED)
+        self.assertNotEqual(self.px("gs", *ART_MID), COL_BG)
+        self.assertEqual(self.px("zelda", *ART_MID), COL_BG)
+        self.assertEqual(self.px("zelda", 600, 52 + 4 * 34 + 5), COL_BG)  # the selected row ends before the art area
+        self.shows("hack", self.BLUE)
+        self.settings("game_picture=screenshot\n")
+        r = self.go("waitall\npress A\nwait\npress DOWN\nwaitart\nsnap aw\nquit\n")
+        self.shows("aw", self.GREEN)
+        self.assertEqual(files(), before)
+
+    def test_the_search_finds_a_game_by_its_name_kept_apart(self):
+        """ES-DE/gamelists/<system>/gamelist.xml names the games found as the folder's own gamelist.xml would, and
+        ES-DE/downloaded_media has their pictures."""
+        touch(os.path.join(self.gba, "Hacks", "zz9.gba"))
+        media = os.path.join(self.games, "ES-DE", "downloaded_media", "gba")
+        png(os.path.join(media, "covers", "Hacks", "zz9.png"), 200, 300, self.RED)
+        script = ("waitall\npress X\nwait\nwaitworker\n" + TestSearch.typed("zulu")[0] +
+                  "press START\nwaitart\nwaitinfo\nsnap found\npress A\nwaitlog menu_back\nquit\n")
+        names, seen = names_xml([("Hacks/zz9.gba", "Zulu Quest")]), []
+        for path in (os.path.join(self.gba, "gamelist.xml"), os.path.join(self.games, "ES-DE", "gamelists", "gba", "gamelist.xml")):
+            touch(path, names)
+            r = self.go(script)
+            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+            self.assertRegex(r.stdout, r" game_launch system=GBA .*/gba/Hacks/zz9\.gba")
+            self.shows("found", self.RED)
+            seen.append(self.pixels("found"))
+            os.remove(path)
+        self.assertEqual(*seen)
+
+    def test_what_is_beside_the_games_comes_before_what_is_kept_apart(self):
+        covers = os.path.join(self.games, "downloaded_media", "gba", "covers")
+        for n in ("Advance Wars", "Golden Sun", "Metroid"):
+            png(os.path.join(covers, n + ".png"), 200, 300, self.RED)
+        png(os.path.join(self.gba, "boxart", "Advance Wars.jpeg.png"), 200, 300, self.GREEN)  # another game's
+        png(os.path.join(self.gba, "boxart", "Golden Sun.png"), 200, 300, self.GREEN)
+        png(os.path.join(self.gba, "images", "Metroid-thumb.png"), 200, 300, self.BLUE)
+        r = self.go("waitall\npress A\nwait\nwaitart\nsnap aw\npress DOWN\nwaitart\nsnap gs\npress DOWN\nwaitart\nsnap me\nquit\n")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        for snap, c in (("aw", self.RED), ("gs", self.GREEN), ("me", self.BLUE)):
+            self.shows(snap, c)
+
+    def test_each_folder_of_a_system_has_its_own_name_in_the_tree(self):
+        other = os.path.join(self.games, "Roms", "Game Boy Advance (GBA)")
+        touch(os.path.join(other, "Advance Wars.gba"))
+        touch(os.path.join(other, "Other.gba"))
+        media = os.path.join(self.games, "ES-DE", "downloaded_media")
+        png(os.path.join(media, "gba", "covers", "Other.png"), 200, 300, self.RED)
+        png(os.path.join(media, "gba", "covers", "Zelda.png"), 200, 300, self.RED)
+        png(os.path.join(media, "Game Boy Advance (GBA)", "covers", "Other.png"), 200, 300, self.BLUE)
+        # Advance Wars twice, Golden Sun, Metroid, Other, Zelda.
+        r = self.go("waitall\npress A\nwait\n" + "press DOWN\n" * 4 + "waitart\nsnap other\npress DOWN\nwaitart\nsnap zelda\nquit\n")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertRegex(r.stdout, r"media_index art=2 video=0 ")
+        self.shows("other", self.BLUE)
+        self.shows("zelda", self.RED)
+
+    def test_the_tree_is_looked_for_once(self):
+        """Without one, no folder read after the first looks for it: one that comes meanwhile stays unseen."""
+        touch(os.path.join(self.gba, "Hacks", "Metroid Hack.gba"))
+        touch(os.path.join(self.games, "Roms", "snes", "A.sfc"))
+        new = os.path.join(self.tmp, "new")
+        png(os.path.join(new, "gba", "covers", "Hacks", "Metroid Hack.png"), 200, 300, self.RED)
+        r = self.go(f"waitall\nrun mv {new} {self.games}/downloaded_media\n"
+                    "press A\nwait\npress A\nwait\nwaitworker\nsnap hacks\nquit\n", env={"pp_testlog": "1"})
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(re.findall(r" media_tree (.*)\n", r.stdout), ["media= texts="])
+        self.assertEqual(len(re.findall(r" folder_read ", r.stdout)), 3)
+        self.assertNotIn(" media_index ", r.stdout)
+        self.assertEqual(self.px("hacks", *ART_MID), COL_BG)
+
+    @linux(LINUX_FS)
+    def test_a_tree_changed_in_files_renews_its_lists(self):
+        """A picture deleted there, then the whole tree: the list open behind Settings, and no list of another system."""
+        touch(os.path.join(self.games, "Roms", "snes", "A.sfc"))
+        covers = os.path.join(self.games, "ES-DE", "downloaded_media", "gba", "covers")
+        png(os.path.join(covers, "Advance Wars.png"), 200, 300, self.RED)
+        png(os.path.join(covers, "Golden Sun.png"), 200, 300, self.BLUE)
+        os.makedirs(os.path.join(self.games, "Bios"), exist_ok=True)
+        # Files: GAMES's top is Bios, ES-DE, PaperPlane, Roms, ...
+        into = "press START\npress L1\n" + "press UP\n" * 4 + "press A\nwaitfiles\npress DOWN\n"
+        delete = "press Y\n" + "press DOWN\n" * 3 + "press A\npress A\nwaitfiles\nwaitall\nwaitworker\npress START\n"
+        r = self.go("waitall\npress A\nwait\nwaitart\nsnap before\n" + into + "press A\nwaitfiles\n" * 4 + delete +
+                    "press B\nwaitfiles\n" * 5 + "press B\nwait\nwaitall\nwaitworker\nsnap one\npress DOWN\nwaitart\nsnap other\n"
+                    "quit\n", env={"pp_testlog": "1"}, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("files_delete path=ES-DE/downloaded_media/gba/covers/Advance Wars.png ", r.stdout)
+        after = r.stdout[r.stdout.index("files_delete"):]
+        self.assertEqual(re.findall(r" folder_read .*/Roms/(\S+)\n", after), ["gba"])
+        self.assertRegex(after, r" media_index art=1 ")
+        self.shows("before", self.RED)
+        self.assertEqual(self.px("one", *ART_MID), COL_BG)
+        self.shows("other", self.BLUE)
+        r = self.go("waitall\npress A\nwait\npress DOWN\nwaitart\n" + into + delete +
+                    "press B\nwaitfiles\npress B\nwait\nwaitall\nwaitworker\nsnap none\nquit\n",
+                    env={"pp_testlog": "1"}, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("files_delete path=ES-DE ", r.stdout)
+        self.assertEqual([m == "media= texts=" for m in re.findall(r" media_tree (.*)\n", r.stdout)], [False, True])
+        self.assertNotIn(" media_index ", r.stdout[r.stdout.index("files_delete"):])
+        self.assertNotEqual(self.px("none", 600, 52 + 34 + 5), COL_BG)  # no art area: the selected row goes across
+
+    @linux(LINUX_FS)
+    def test_a_tree_copied_in_files_is_found(self):
+        png(os.path.join(self.games, "Inbox", "downloaded_media", "gba", "covers", "Advance Wars.png"), 200, 300, self.RED)
+        os.makedirs(os.path.join(self.games, "Bios"), exist_ok=True)
+        # Files: GAMES's top is Bios, Inbox, ...; downloaded_media copied from Inbox to the top.
+        r = self.go("waitall\npress A\nwait\npress START\npress L1\n" + "press UP\n" * 4 + "press A\nwaitfiles\npress DOWN\npress A\nwaitfiles\n"
+                    "press Y\npress A\npress B\nwaitfiles\npress START\nwaitfiles\nwaitall\nwaitworker\n"
+                    "press B\nwaitfiles\npress B\nwait\nwaitart\nsnap after\nquit\n", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("files_copy path=Inbox/downloaded_media to= name=downloaded_media ", r.stdout)
+        self.shows("after", self.RED)
+
+    @linux(LINUX_FS)
+    def test_a_picture_deleted_in_files_is_gone_in_the_folder_below(self):
+        """The list open behind Settings is a folder's whose pictures are in the system's images/."""
+        blue = (0x20, 0x40, 0xE0, 0xFF)
+        touch(os.path.join(self.gba, "Hacks", "Metroid Hack.gba"))
+        png(os.path.join(self.gba, "images", "Metroid Hack-thumb.png"), 200, 300, blue)
+        os.makedirs(os.path.join(self.games, "Bios"), exist_ok=True)
+        # Files: GAMES's top (Bios, PaperPlane, Roms, ...), Roms/gba: Hacks, images.
+        r = self.go("waitall\npress A\nwait\npress A\nwait\nwaitart\nsnap before\npress START\npress L1\n" + "press UP\n" * 4 +
+                    "press A\nwaitfiles\npress DOWN\npress DOWN\npress A\nwaitfiles\n" + roms_to("GBA") + "press A\nwaitfiles\n"
+                    "press DOWN\npress A\nwaitfiles\npress Y\n" + "press DOWN\n" * 3 + "press A\npress A\nwaitfiles\n"
+                    "waitall\nwaitworker\n" + "press START\n" + "press B\nwaitfiles\n" * 4 +
+                    "press B\nwait\nsnap after\nquit\n", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("files_delete path=Roms/gba/images/Metroid Hack-thumb.png ", r.stdout)
+        self.assertEqual(self.px("before", *ART_MID), (blue[2], blue[1], blue[0]))
+        self.assertEqual(self.px("after", *ART_MID), COL_BG)
+        self.assertNotRegex(r.stdout[r.stdout.index("files_delete"):], r"media_index art=1")
+
+    def read_after_a_change(self, change):
+        """With the folder Hacks open behind Settings, change (a shell command) and then a game in it deleted in Files; Hacks is
+        read before its system. What was read from then on ((folder, its media_index art or None), in order), and the list's art."""
+        hacks = os.path.join(self.gba, "Hacks")
+        for n in ("Metroid Hack.gba", "0.gba"):
+            touch(os.path.join(hacks, n))
+        os.makedirs(os.path.join(self.games, "Bios"), exist_ok=True)
+        hold = os.path.join(self.tmp, "hold")
+        # Files: GAMES's top (Bios, PaperPlane, Roms, ...), Roms/gba: boxart where it is, Hacks; there boxart, 0.gba.
+        down = [("press DOWN\n" * os.path.isdir(os.path.join(d, "boxart"))) for d in (self.gba, hacks)]
+        r = self.go(f"waitall\npress A\nwait\npress A\nwait\npress DOWN\nwaitworker\nrun {change}\nrun touch {hold}\n"
+                    "press START\npress L1\n" + "press UP\n" * 4 + "press A\nwaitfiles\npress DOWN\npress DOWN\npress A\nwaitfiles\n" +
+                    roms_to("GBA") + "press A\nwaitfiles\n" + down[0] + "press A\nwaitfiles\n" + down[1] + "press Y\n" +
+                    "press DOWN\n" * 3 +
+                    f"press A\npress A\nwaitfiles\nrun rm {hold}\nwaitall\nwaitworker\n" + "press START\n" +
+                    "press B\nwaitfiles\n" * 4 + "press B\nwait\nwaitall\nwaitworker\nwaitart\nsnap after\nquit\n",
+                    env={"PP_FAKE_WORKER_HOLD": hold}, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("files_delete path=Roms/gba/Hacks/0.gba ", r.stdout)
+        read = []
+        for event, art, path in re.findall(r" (folder_read|media_index)(?: art=(\d+))? [^\n]* path=\S+/Roms/(\S+)\n",
+                                           r.stdout[r.stdout.index("files_delete"):]):
+            if event == "folder_read":
+                read.append((path, None))
+            else:
+                read[-1] = (path, int(art))
+        return read, self.px("after", *ART_MID)
+
+    @linux(LINUX_FS)
+    def test_a_folder_read_before_its_system_gets_the_pictures_there(self):
+        blue = (0x20, 0x40, 0xE0, 0xFF)
+        new = os.path.join(self.tmp, "new")
+        png(os.path.join(new, "Metroid Hack-thumb.png"), 200, 300, blue)
+        read, seen = self.read_after_a_change(f"mv {new} {self.gba}/images")
+        self.assertEqual(read, [("gba/Hacks", None), ("gba", 0), ("gba/Hacks", 1)])
+        self.assertEqual(seen, (blue[2], blue[1], blue[0]))
+
+    @linux(LINUX_FS)
+    def test_a_folder_to_be_read_again_waits_for_the_games_found(self):
+        """Hacks read before its system while the search shows its games: the game selected stays. Read again from the
+        keyboard, its game is found with its picture."""
+        blue = (0x20, 0x40, 0xE0, 0xFF)
+        hacks, hold, new = os.path.join(self.gba, "Hacks"), os.path.join(self.tmp, "hold"), os.path.join(self.tmp, "new")
+        for n in ("Metroid Hack.gba", "0.gba"):
+            touch(os.path.join(hacks, n))
+        touch(os.path.join(self.games, "Roms", "nes", "Metroid.nes"))
+        png(os.path.join(new, "Metroid Hack-thumb.png"), 200, 300, blue)
+        os.makedirs(os.path.join(self.games, "Bios"), exist_ok=True)
+        # As read_after_a_change, but the search is opened before anything is read. Found: gba's two, then the NES game.
+        r = self.go(f"waitall\npress A\nwait\npress A\nwait\nwaitworker\nrun mv {new} {self.gba}/images\nrun touch {hold}\n"
+                    "press START\npress L1\n" + "press UP\n" * 4 + "press A\nwaitfiles\npress DOWN\npress DOWN\npress A\nwaitfiles\n" +
+                    roms_to("GBA") + "press A\nwaitfiles\npress A\nwaitfiles\npress Y\n" + "press DOWN\n" * 3 +
+                    "press A\npress A\nwaitfiles\npress START\n" + "press B\nwaitfiles\n" * 4 + "press B\npress X\n" +
+                    TestSearch.typed("metroid")[0] + f"press START\nrun rm {hold}\nwaitall\nwaitworker\npress A\nwaitlog menu_back\n"
+                    "press B\nwaitlog media_index art=1\nwaitworker\npress START\npress DOWN\nwaitart\nsnap after\npress A\n"
+                    "waitlog menu_back\nquit\n", env={"PP_FAKE_WORKER_HOLD": hold}, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        seen = r.stdout[r.stdout.index("files_delete"):]
+        self.assertEqual(re.findall(r" folder_read .*/Roms/(\S+)\n| (game_launch system=\w+)", seen),
+                         [("gba/Hacks", ""), ("gba", ""), ("", "game_launch system=NES"), ("gba/Hacks", ""),
+                          ("", "game_launch system=GBA")])
+        self.assertEqual(self.px("after", *ART_MID), (blue[2], blue[1], blue[0]))
+
+    @linux(LINUX_FS)
+    def test_a_folder_of_our_own_layout_is_read_once(self):
+        """Read before its system, and nothing in the system's folder is for it."""
+        red = (0xE0, 0x30, 0x20, 0xFF)
+        png(os.path.join(self.gba, "boxart", "Zelda.png"), 200, 300, red)
+        png(os.path.join(self.gba, "Hacks", "boxart", "Metroid Hack.png"), 200, 300, red)
+        read, seen = self.read_after_a_change("true")
+        self.assertEqual(read, [("gba/Hacks", 1), ("gba", 1)])
+        self.assertEqual(seen, (red[2], red[1], red[0]))
 
     def test_fallback_order_and_alpha(self):
         png(os.path.join(self.gba, "boxart", "Advance Wars.png"), 100, 100, (0xE0, 0x30, 0x20, 0xFF))
@@ -2731,11 +3063,11 @@ class TestIconsGridAndAccents(Base):
         cases = [
             ("press RIGHT\n", "GBC"),
             ("press LEFT\npress LEFT\n", "PICO8"),          # round from the first to Settings, then back one
-            # 28 systems and Settings: rows 0-3, ..., 24-27, 28.
-            ("press UP\npress UP\n", "A2600"),              # round to the last row (28), then up a row (24)
+            # 30 systems and Settings: rows 0-3, ..., 24-27, 28-30.
+            ("press UP\npress UP\n", "WS"),                 # round to the last row (28), then up a row (24)
             ("press DOWN\npress DOWN\npress RIGHT\n", "GG"),
             ("press DOWN\n" * 8 + "press RIGHT\n", "GBC"),  # 4 8 12 16 20 24 28, round to 0, then 1
-            ("press DOWN\n" * 7 + "press RIGHT\n", "GBA"),  # Right from the last item (28): round to 0
+            ("press DOWN\n" * 7 + "press RIGHT\n" * 3, "GBA"),  # Right from the last item (30): round to 0
             ("press R1\npress R1\npress L1\npress RIGHT\n", "DC"),  # 12, 24, 12, 13
             ("press R2\n", "SGB"),                           # next letter: Super Game Boy
             # Held: the press moves, the repeats stop at the start instead of going round (as the list).
@@ -3139,6 +3471,150 @@ PROTECTED = ["video_driver", "video_context_driver", "video_fullscreen", "video_
              "menu_driver", "menu_show_restart_retroarch", "load_dummy_on_core_shutdown", "log_to_file"]
 
 
+class TestSearch(Base):
+    """The game search (src/features/search_screen.h): its button, what it finds, and a game started from it."""
+    KEYS = ("1234567890", "qwertyuiop", "asdfghjkl<", "zxcvbnm >")  # < Delete, > Done; two half keys each, Space and Done three
+
+    def setUp(self):
+        super().setUp()
+        for system, name in (("gba", "Mario Kart - Super Circuit (USA).gba"), ("gba", "Metroid Fusion.gba"),
+                             ("gba", os.path.join("Hacks", "Mario Deluxe.gba")), ("nes", "Super Mario Bros. 3.nes"),
+                             ("gb", "Pokémon Red.gb")):
+            touch(os.path.join(self.games, "Roms", system, name))
+
+    @classmethod
+    def middle(cls, row, col):
+        def width(k):
+            return 3 if k in " >" else 2
+        return 2 * sum(width(k) for k in cls.KEYS[row][:col]) + width(cls.KEYS[row][col])
+
+    @classmethod
+    def typed(cls, text, at=(1, 0)):
+        """The presses that type text from key at, and the key it ends on."""
+        out, (row, col) = [], at
+        for ch in text:
+            want = next(r for r, keys in enumerate(cls.KEYS) if ch in keys)
+            while row != want:
+                to = row + (1 if want > row else -1)
+                mid = cls.middle(row, col)
+                col = min(range(len(cls.KEYS[to])), key=lambda c: (abs(cls.middle(to, c) - mid), c))
+                out.append("press DOWN" if to > row else "press UP")
+                row = to
+            while col != cls.KEYS[row].index(ch):
+                step = 1 if cls.KEYS[row].index(ch) > col else -1
+                out.append("press RIGHT" if step > 0 else "press LEFT")
+                col += step
+            out.append("press A")
+        return "\n".join(out) + "\n", (row, col)
+
+    def go(self, script, settings=""):
+        settings_file(self.games, settings)
+        r = self.menu.go(script, env={"PP_RETROARCH_PROTECTED": os.path.join(self.run_dir, "protected.cfg")})
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        return r.stdout
+
+    def rom(self):
+        with open(os.path.join(self.run_dir, "ra-args")) as fh:
+            return [a for a in fh.read().split("\n") if a.startswith(os.path.join(self.games, "Roms"))]
+
+    def test_a_game_of_another_system_and_back_to_the_games_found(self):
+        """X in the GBA list, "mario b": the NES game, with A; then B and Select: the keyboard, then the list as it was."""
+        keys, _ = self.typed("mario b")
+        out = self.go("waitall\npress A\nwait\nsnap list\npress X\nwait\nsleep 300\n" + keys + "snap typed\npress START\nsnap found\n"
+                      "press A\nwaitlog menu_back\nwait\nsnap back\npress B\nsnap keys\npress SELECT\nsnap closed\nquit\n")
+        self.assertIn("search_open from=GBA", out)
+        self.assertIn("game_launch system=NES", out)
+        self.assertEqual(self.rom(), [os.path.join(self.games, "Roms", "nes", "Super Mario Bros. 3.nes")])
+        self.assertEqual(self.pixels("found"), self.pixels("back"))
+        self.assertEqual(self.pixels("typed"), self.pixels("keys"))
+        self.assertEqual(self.pixels("list"), self.pixels("closed"))
+
+    def test_a_game_in_a_folder_and_y(self):
+        """The folders in a system's folder are read for the search; Y starts the game afresh."""
+        keys, _ = self.typed("mario deluxe")
+        out = self.go("waitall\npress X\nwait\nsleep 300\n" + keys + "press START\npress Y\nwaitlog menu_back\nquit\n")
+        self.assertIn("search_open from=home", out)
+        self.assertEqual(self.rom(), [os.path.join(self.games, "Roms", "gba", "Hacks", "Mario Deluxe.gba")])
+        with open(os.path.join(self.run_dir, "ra-env")) as fh:
+            self.assertIn("PP_FRESH_START=1\n", fh.read())
+
+    def test_a_game_on_several_disks(self):
+        """Found once, as its .m3u, and started in the emulator chosen for its system."""
+        amiga = os.path.join(self.games, "Roms", "amiga")
+        for disk in ("Zool (Disk 1).adf", os.path.join("Zool", "Zool (Disk 2).adf")):
+            touch(os.path.join(amiga, disk))
+        touch(os.path.join(amiga, "Zool.m3u"), b"Zool (Disk 1).adf\nZool/Zool (Disk 2).adf\n")
+        out = self.go("waitall\npress X\nwait\nsleep 300\n" + self.typed("zool amiga")[0] + "press START\npress DOWN\npress A\nwaitlog menu_back\nquit\n",
+                      "amiga_emulator=arqm68k\n")
+        self.assertRegex(out, r"game_launch system=AMIGA core=\S+/arq_m68k_libretro.so rom=")
+        self.assertEqual(self.rom(), [os.path.join(amiga, "Zool.m3u")])
+
+    def test_media_folders_hold_no_games(self):
+        """One game found, though PICO-8's games are .png files too: nothing in the folders of pictures, clips and manuals."""
+        pico8 = os.path.join(self.games, "Roms", "pico8")
+        hidden = ("boxart", "images", "videos", "Imgs", "manuals", "media")
+        touch(os.path.join(pico8, "Celeste.p8.png"))
+        for folder in hidden:
+            touch(os.path.join(pico8, folder, "Celeste-thumb.png"))
+            touch(os.path.join(pico8, folder, "More", "Celeste Two.p8.png"))
+        out = self.go("waitall\npress X\nwait\nwaitworker\n" + self.typed("celeste")[0] +
+                      "press START\npress UP\npress A\nwaitlog menu_back\nquit\n")
+        self.assertEqual(self.rom(), [os.path.join(pico8, "Celeste.p8.png")])
+        read = re.findall(r" folder_read .* path=\S+/Roms/(\S+)\n", out)
+        self.assertIn("gba/Hacks", read)
+        self.assertEqual([p for p in read if p.startswith("pico8")], ["pico8"])
+
+    def test_b_held_ends_with_the_screen_it_was_pressed_on(self):
+        """B held on the games found goes back to the text, which stays; on an empty search it closes it, and the list stays."""
+        keys, _ = self.typed("mario")
+        self.go("waitall\npress A\nwait\nsnap list\npress X\nwait\nsleep 300\ndown B\nsleep 1100\nup B\nsnap closed\npress X\nwait\n" + keys
+                + "snap typed\npress START\ndown B\nsleep 1100\nup B\nsnap kept\nquit\n")
+        self.assertEqual(self.pixels("list"), self.pixels("closed"))
+        self.assertEqual(self.pixels("typed"), self.pixels("kept"))
+
+    def test_more_folders_than_the_queue_has_room_for(self):
+        """Opened while the systems are still read, with a system of many folders: the folders push the other systems' lists
+        out of the worker's queue, and they are asked for again."""
+        for i in range(300):
+            touch(os.path.join(self.games, "Roms", "gba", "%03d" % i, "Game %03d.gba" % i))
+        gate = os.path.join(self.games, "gate")
+        keys, _ = self.typed("mario bros")
+        settings_file(self.games, "")
+        r = self.menu.go("waitcount 1 folder_read\npress X\nsleep 300\n" f"run touch {gate}\nwaitall\n" + keys
+                         + "press START\npress A\nwaitlog menu_back\nquit\n",
+                         env={"PP_FAKE_LISTS_GATE": gate, "PP_RETROARCH_PROTECTED": os.path.join(self.run_dir, "protected.cfg")})
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        first = next(ln for ln in r.stdout.splitlines() if " folder_read " in ln)
+        self.assertTrue(first.endswith("/Roms/gba"), first)
+        self.assertEqual(self.rom(), [os.path.join(self.games, "Roms", "nes", "Super Mario Bros. 3.nes")])
+
+    def test_accents_delete_and_nothing_found(self):
+        """An accent needs no key; B deletes, and with no text left closes; with nothing found Start stays."""
+        keys, at = self.typed("pokemon")
+        out = self.go("waitall\nsnap home\npress X\nwait\n" + keys + "press START\npress A\nwaitlog menu_back\npress B\n"
+                      + self.typed("q", at)[0] + "press START\nsnap none\n" + "press B\n" * 8 + "snap cleared\npress B\nsnap closed\nquit\n")
+        self.assertEqual(self.rom(), [os.path.join(self.games, "Roms", "gb", "Pokémon Red.gb")])
+        self.assertEqual(out.count("game_launch"), 1, out)
+        self.assertNotEqual(self.pixels("none"), self.pixels("cleared"))
+        self.assertEqual(self.pixels("home"), self.pixels("closed"))
+
+    def test_its_button(self):
+        """Settings > Hotkeys > Search games: Select or Off instead of X."""
+        out = self.go("waitall\npress X\npress SELECT\nwait\nquit\n", "search_button=select\n")
+        self.assertEqual(out.count("search_open"), 1, out)
+        out = self.go("waitall\npress X\npress SELECT\nwait\nquit\n", "search_button=off\n")
+        self.assertNotIn("search_open", out)
+
+    def test_its_row_and_the_reset(self):
+        """The first row of Settings > Hotkeys; Reset to defaults puts it back with the others."""
+        env = {"PP_RETROARCH_CFG": os.path.join(CFG_DIR, "retroarch.cfg")}
+        for keys, want in (("press RIGHT\n", ["search_button=select"]), ("press UP\npress A\npress A\n", [])):
+            r = self.menu.go("waitall\npress START\npress R1\npress R1\n" + keys + "quit\n", env=env)
+            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+            with open(os.path.join(self.games, "PaperPlane", "settings.txt")) as fh:
+                self.assertEqual([l for l in fh.read().splitlines() if l.startswith("search_button")], want)  # X: no line
+
+
 class TestHotkeys(Base):
     """Settings > Hotkeys (src/features/hotkeys.h): RetroArch's hotkeys read from its files when Settings opens and when
     the tab is entered, each change written to the saved settings on GAMES as RetroArch's own save would hold it (only
@@ -3148,7 +3624,8 @@ class TestHotkeys(Base):
     Select 12, Y 3, R1 5, L2 6."""
     # General, Appearance, then Hotkeys (no Wi-Fi here): its rows as hotkeys.h orders them.
     TAB = "waitall\npress START\npress R1\npress R1\n"
-    SAVE = TAB + "press DOWN\n" * 3  # Save state
+    HOTKEY = TAB + "press DOWN\n"  # the hotkey button, under Search games (TestSearch)
+    SAVE = HOTKEY + "press DOWN\n" * 3  # Save state
 
     def saved(self):
         return os.path.join(self.games, "PaperPlane", "retroarch.cfg")
@@ -3171,7 +3648,7 @@ class TestHotkeys(Base):
         r = self.go(self.TAB + "snap tab\n")
         self.assertIn("host settings_tab Hotkeys", r.stdout)
         rows = [l for l in r.stdout.splitlines() if " host settings_rows " in l][-1].split(" host settings_rows ", 1)[1]
-        self.assertIn(",tab-hotkeys,hk-hotkey,hk-ff-hold,hk-ff-toggle,hk-save,hk-load,hk-slot-minus,hk-slot-plus,hk-fps,"
+        self.assertIn(",tab-hotkeys,search-button,hk-hotkey,hk-ff-hold,hk-ff-toggle,hk-save,hk-load,hk-slot-minus,hk-slot-plus,hk-fps,"
                       "hk-screenshot,hk-menu,hk-quit,hk-switch,hk-dpad-stick,hk-reset,tab-apps,", rows)
         self.assertEqual(r.stdout.count(" hotkeys_read saved=0 locked=0"), 2)  # Settings opened, the tab entered
         self.keep("tab", "hotkeys-01-tab")
@@ -3202,7 +3679,7 @@ class TestHotkeys(Base):
         self.assertEqual(r.stdout.count(" hotkeys_saved "), 1)  # B left both as they were
         self.keep("ask", "hotkeys-03-in-use")
         # The hotkey button: Start (Quit game's) asks too; swapped, Quit game is F+... F.
-        self.go(self.TAB + "press A\npress START\npress A\nwaitlog hotkeys_saved\n")
+        self.go(self.HOTKEY + "press A\npress START\npress A\nwaitlog hotkeys_saved\n")
         self.assertIn('input_enable_hotkey_btn = "13"\ninput_exit_emulator_btn = "16"\n', self.text())
 
     def test_b_cancels_and_the_hotkey_button_is_refused(self):
@@ -3217,7 +3694,7 @@ class TestHotkeys(Base):
         self.assertEqual(self.text(), 'audio_latency = "64"\ninput_save_state_btn = "nul"\n')
         self.keep("cleared", "hotkeys-05-cleared")
         # X on the hotkey button does nothing (it can't be cleared).
-        r = self.go(self.TAB + "press X\nsleep 200\n")
+        r = self.go(self.HOTKEY + "press X\nsleep 200\n")
         self.assertNotIn("hotkeys_saved", r.stdout)
         r = self.go(self.TAB + "press UP\nsnap reset-row\npress A\nsnap ask\npress B\npress A\npress A\nwaitlog hotkeys_saved\n")
         self.assertEqual(self.text(), 'audio_latency = "64"\n')
@@ -3968,9 +4445,9 @@ class TestFolderNames(Base):
         return out
 
     def test_a_knulli_tree(self):
-        out = self.systems(("GBA", "MD", "SG1000", "LYNX", "WS", "WSC", "PCE", "PS", "SUPA"),
+        out = self.systems(("GBA", "MD", "SG1000", "LYNX", "WS", "WSC", "PCE", "PS", "SUPA", "AMIGA", "NDS"),
                            "gba/a.gba", "megadrive/b.md", "sg1000/c.sg", "lynx/d.lnx", "wswan/e.ws", "wswanc/f.wsc", "pcenginecd/g.cue",
-                           "psx/i.chd", "supervision/j.sv", "mame/k.zip", "pico/l.md", "saturn/m.cue")
+                           "psx/i.chd", "supervision/j.sv", "amigacd32/o.chd", "nds/p.nds", "mame/k.zip", "pico/l.md", "saturn/m.cue")
         said = re.search(r"Roms: 3 folders of no system here: (.*)", out).group(1)
         self.assertEqual(sorted(said.split(", ")), ["mame", "pico", "saturn"])
 
@@ -3981,9 +4458,9 @@ class TestFolderNames(Base):
                      "Native Games (PAK)/Clock.pak/launch.sh", "Sega Game Gear (GG)/.keep")
 
     def test_a_muos_tree(self):
-        self.systems(("GB", "GBC", "MD", "PS", "PCE"),
+        self.systems(("GB", "GBC", "MD", "PS", "PCE", "AMIGA", "NDS"),
                      "Nintendo Game Boy/a.gb", "Game Boy Color/b.gbc", "Mega Drive/c.md", "PlayStation/d.cue", "TurboGrafx-16/e.pce",
-                     "Nintendo DS/f.nds")
+                     "Nintendo DS/f.nds", "Commodore Amiga/g.adf", "Sega Saturn/h.cue")
 
     def test_an_es_de_tree_with_regional_names(self):
         self.systems(("MD", "SEGACD", "NES", "SNES", "PCE", "32X"),
@@ -4050,7 +4527,7 @@ class TestFolderNames(Base):
         self.assertIn(" list_resume system=PS ", out)
         self.assertRegex(out, r"game_launch system=PS \S+ rom=\S+/Roms/psx/Game\.cue")
         self.assertEqual(self.system_folder(), os.path.join(self.games, "Bios"))
-        self.assertEqual(os.listdir(os.path.join(self.games, "Bios")), ["scph5501.bin"])
+        self.assertEqual(bios_files(self.games), ["scph5501.bin"])
         with open(text) as fh:
             text = fh.read()
         self.assertEqual(text.count("game="), 1, "one game, not two")
@@ -4215,6 +4692,67 @@ class TestGamesCard(Base):
         self.assertIn(" systems_ready count=1 ", out)
         self.assertEqual(os.listdir(os.path.join(self.card, "roms")), ["gba"])
 
+    def media_of(self, roms, before, **env):
+        """The start's media_index lines ((art, video) by folder) with GBA's folder Hacks opened too; the card's files are as
+        they were."""
+        out = self.go(self.AFTER + "press A\nwait\npress A\nwait\nwaitworker\nquit\n", **env)
+        self.assertEqual(self.record()["result"], "used")
+        base = os.path.join(self.card, roms)
+        self.assertEqual(sorted(os.path.relpath(os.path.join(d, f), base) for d, _, fs in os.walk(base) for f in fs
+                                if not d.startswith(os.path.join(self.card, "S"))), before)
+        return {p: (int(a), int(v)) for a, v, p in re.findall(r" media_index art=(\d+) video=(\d+) \S+ ms=\d+ path=\S+?/Roms/(\S+)\n", out)}, out
+
+    ES_MEDIA = ("gba/A.gba", "gba/B.gba", "gba/Hacks/C.gba", "gba/images/A-thumb.png", "gba/images/A-image.png",
+                "gba/images/A-marquee.png", "gba/images/B-image.png", "gba/images/C-thumb.jpg", "gba/videos/A-video.mp4",
+                "gba/videos/C-video.mp4", "gba/manuals/A-manual.pdf", "gba/gamelist.xml", "psx/D.chd", "psx/images/D-thumb.png",
+                "snes/E.sfc")
+
+    def test_the_media_of_a_knulli_card(self):
+        self.insert(roms="roms", games=self.ES_MEDIA)
+        media, out = self.media_of("roms", sorted(self.ES_MEDIA))
+        self.assertEqual(media, {"gba": (1, 1), "psx": (1, 0), "gba/Hacks": (1, 1)})
+        self.assertRegex(out, r" folder_read items=3 [^\n]*/gba\n")
+
+    def test_the_media_of_a_card_with_its_systems_at_the_top(self):
+        self.insert(roms="", games=self.ES_MEDIA)
+        media, out = self.media_of("", sorted(self.ES_MEDIA))
+        self.assertEqual(media, {"gba": (1, 1), "psx": (1, 0), "gba/Hacks": (1, 1)})
+        self.assertRegex(out, r" folder_read items=3 [^\n]*/gba\n")
+
+    def test_the_media_of_a_spruce_card(self):
+        games = ("GBA/A.gba", "GBA/B.gba", "GBA/Hacks/C.gba", "GBA/Imgs/A.png", "GBA/Imgs/B.qoi", "GBA/Imgs/C.png",
+                 "GBA/Imgs_med/A.png", "SFC/E.sfc", "SFC/Imgs/E.png")
+        self.insert(games=games)
+        media, out = self.media_of("Roms", sorted(games))
+        self.assertEqual(media, {"GBA": (1, 0), "SFC": (1, 0), "GBA/Hacks": (1, 0)})
+        self.assertRegex(out, r" folder_read items=3 [^\n]*/GBA\n")
+
+    TREE = ("gba/covers/A.png", "gba/covers/Hacks/C.jpg", "gba/videos/A.mp4", "gba/miximages/B.png", "psx/covers/D.png")
+
+    def test_the_media_of_a_card_with_a_tree_of_its_own(self):
+        """Of the card the games are on alone: the system card's tree is not that card's."""
+        games = ("gba/A.gba", "gba/B.gba", "gba/Hacks/C.gba", "psx/D.chd", "snes/E.sfc")
+        for place in ("ES-DE/downloaded_media", "downloaded_media"):
+            with self.subTest(place):
+                shutil.rmtree(self.card, ignore_errors=True)
+                self.insert(games=games)
+                for f in self.TREE:
+                    touch(os.path.join(self.card, place, f))
+                touch(os.path.join(self.card, "ES-DE", "gamelists", "gba", "gamelist.xml"), names_xml([("A.gba", "Zulu")]))
+                touch(os.path.join(self.games, "ES-DE", "downloaded_media", "snes", "covers", "E.png"))
+                before = [f for f in self.card_tree() if f.startswith(("ES-DE", "downloaded_media"))]
+                media, out = self.media_of("Roms", sorted(games))
+                self.assertEqual(media, {"gba": (1, 1), "psx": (1, 0), "gba/Hacks": (1, 0)})
+                self.assertIn(f" media_tree media={self.card}/{place} texts={self.card}/ES-DE/gamelists\n", out)
+                self.assertRegex(out, r" names system=GBA state=(made|read) names=1 ")
+                self.assertEqual([f for f in self.card_tree() if f.startswith(("ES-DE", "downloaded_media"))], before)
+
+    def test_a_tree_on_a_card_with_its_systems_at_the_top(self):
+        self.insert(roms="", games=self.ES_MEDIA + ("ES-DE/downloaded_media/gba/covers/B.png",))
+        media, out = self.media_of("", sorted(self.ES_MEDIA + ("ES-DE/downloaded_media/gba/covers/B.png",)))
+        self.assertEqual(media, {"gba": (2, 1), "psx": (1, 0), "gba/Hacks": (1, 1)})
+        self.assertIn(f" media_tree media={self.games}/Roms/ES-DE/downloaded_media texts=\n", out)
+
     def test_a_card_that_cannot_be_written_is_not_used(self):
         self.insert()
         out = self.go(PP_FAKE_GAMESCARD_RO="1")
@@ -4257,6 +4795,18 @@ class TestGamesCard(Base):
         self.assertNotIn("switcher_open", out)
         self.assertLess(out.index("settings_loaded"), out.index(" games_card result=used"))
         self.assertLess(out.index(" games_card result=used"), out.index(" systems_ready count=1 "))
+
+    def test_a_card_whose_partitions_come_after_it_is_waited_for(self):
+        self.insert()
+        os.rename(self.dev, self.dev + ".in")
+        table = bytearray(self.sector(fs="none"))
+        table[446:462] = struct.pack("<B3xB3xII", 0, 7, 2048, 1 << 20)
+        touch(self.dev, table)
+        comes = os.path.join(self.tmp, "comes")
+        exec_cache.install(comes, f"#!/bin/sh\nmv {shlex.quote(self.dev + '.in')} {shlex.quote(self.dev + 'p1')}\n")
+        out = self.go(f"waitlog settings_loaded\nrun {comes}\n" + self.AFTER + "quit\n", PP_GAMESCARD_WAIT_MS="60000")
+        self.assertEqual((self.record()["result"], self.record()["part"]), ("used", "mmcblk1p1"))
+        self.assertIn(" systems_ready count=1 ", out)
 
     def test_a_card_taken_out_costs_one_wait(self):
         touch(self.last, b"serial=1234ABCD there=1\n")
@@ -4415,6 +4965,17 @@ class TestGamesCardChanges(CardSlot, Base):
         self.assertEqual(self.text(self.last), "serial=1234ABCD there=0\n")
         self.keep("pulled", "games-card-removed")
 
+    def test_each_cards_media_are_its_own(self):
+        """The tree is looked for again with each card: the system card's, the games card's, and the first again."""
+        name = self.GAME.replace(".gba", ".png")
+        touch(os.path.join(self.games, "downloaded_media", "snes", "covers", "System Only.png"))
+        touch(os.path.join(self.place(self.A) + ".out", "ES-DE", "downloaded_media", "gba", "covers", name))
+        out = self.go(self.put(self.A) + self.SETTLED + "waitworker\n" + self.pull(self.A) +
+                      "waitcount 2 games_card_change\nwaitall\nwait\nwaitworker\n")
+        system = f"{self.games}/downloaded_media"
+        self.assertEqual(re.findall(r" media_tree media=(\S*) ", out), [system, f"{self.place(self.A)}/ES-DE/downloaded_media", system])
+        self.assertEqual(re.findall(r" media_index art=(\d) .*/Roms/(\S+)\n", out), [("1", "snes"), ("1", "gba"), ("1", "snes")])
+
     def test_swapped_for_another_card(self):
         out = self.go(self.pull(self.A) + self.put(self.B) + self.SETTLED + "sleep 200\nwaitall\nwait\n" + self.PLAY, serial=self.A)
         self.assertEqual(self.states(), ["B"])
@@ -4564,6 +5125,19 @@ class TestGamesCardChanges(CardSlot, Base):
 
     def test_swapped_while_asleep(self):
         out = self.sleep(self.pull_text(self.A) + self.put_text(self.B), self.SETTLED + self.PLAY, self.A)
+        self.assertEqual(self.changes(out), [("2", "0")])
+        self.assertEqual(self.states(), ["B"])
+
+    def test_swapped_while_asleep_for_a_card_whose_partitions_come_after_it(self):
+        q, table = shlex.quote, bytearray(TestGamesCard.sector(self, fs="none"))
+        table[446:462] = struct.pack("<B3xB3xII", 0, 7, 2048, 1 << 20)
+        touch(os.path.join(self.tmp, "table"), table)
+        asleep = self.program(self.pull_text(self.A) + self.put_text(self.B) + f"mv {q(self.dev)} {q(self.dev + '.in')}\n"
+                              f"cp {q(os.path.join(self.tmp, 'table'))} {q(self.dev)}\n")
+        comes = self.program(f"mv {q(self.dev + '.in')} {q(self.dev + 'p1')}\n")
+        # The sleep: the partition comes once the card has been looked at.
+        out = self.go(f"press POWER\nwaitlog sleep_wake\nsleep 300\nrun {comes}\n" + self.SETTLED + self.PLAY, serial=self.A,
+                      PP_FAKE_SLEEP="1", PP_FAKE_SLEEP_RUN=asleep, PP_GAMESCARD_WAIT_MS="60000")
         self.assertEqual(self.changes(out), [("2", "0")])
         self.assertEqual(self.states(), ["B"])
 
@@ -4867,7 +5441,8 @@ class TestCardQuestion(CardSlot, Base):
     def test_pulled_in_the_middle_of_a_switch(self):
         """Its device goes before the menu hears of it: the switch comes first and does nothing, then the pull."""
         pull = self.program(self.pull_text(self.B))
-        out = self.go(self.row(self.B) + f"run {pull}\npress LEFT\nwaitlog games_card_change\ncard\nwaitlog games_card_change\nwaitall\nwait\n" +
+        turn = "sleep 0\n"  # ends the main loop's turn: the start's look at the slot, else still due, would see the pull first
+        out = self.go(self.row(self.B) + turn + f"run {pull}\npress LEFT\nwaitlog games_card_change\ncard\nwaitlog games_card_change\nwaitall\nwait\n" +
                       "press B\n" + self.PLAY, self.B)
         self.assertEqual(self.states(), ["system"])
         self.assertTrue(self.on_the_system_card())
@@ -5142,7 +5717,7 @@ class TestEmulators(SwitcherBase):
         self.choose("mgba")
         self.page("press RIGHT\nwaitlog settings_saved\n")  # SNES is its first row now
         self.assertEqual(self.saved(), ["gba_emulator=mgba", "snes_emulator=supafaust"])
-        for core in ("mednafen_supafaust_libretro.so", "arq_snes_libretro.so"):
+        for core in ("mednafen_supafaust_libretro.so", "arq_snes_libretro.so", "mupen64plus_next_libretro.so", "arq_m68k_libretro.so", "arq_nds_libretro.so"):
             os.remove(os.path.join(self.cores, core))
         self.assertNotIn("emulators", settings_rows(self.play("waitall\npress START\nwaitlog host settings_rows\n")))
         self.play("waitall\npress VOLUP\nwaitlog settings_saved\n")
@@ -5200,6 +5775,95 @@ class TestEmulators(SwitcherBase):
             out = self.play(self.FRESH)
             self.assertRegex(out, r"game_launch system=%s core=\S+/%s rom=" % (key, core))
             self.assertTrue(os.path.exists(os.path.join(self.games, "States", states, "G.state.auto")))
+
+    def options(self, name):
+        return os.path.join(self.games, "PaperPlane", f"core-options-{name}.cfg")
+
+    def test_the_options_of_a_systems_other_emulator(self):
+        """Nintendo 64 on a card from before: Mupen64Plus-Next gets a file of its own with what it needs. The changes made for
+        ParaLLEl N64 stay, and are only that core's; so do the ones made for Mupen64Plus-Next."""
+        shutil.rmtree(os.path.join(self.games, "Roms"))
+        touch(os.path.join(self.games, "Roms", "n64", "G.z64"), b"rom")
+        mine = b'parallel-n64-gfxplugin = "glide64"\n'
+        touch(self.options("N64"), mine)
+        for word, core, name in (("mupen", "mupen64plus_next", "N64-mupen"), ("parallel", "parallel_n64", "N64"), ("mupen", "mupen64plus_next", "N64-mupen")):
+            settings_file(self.games, f"n64_emulator={word}\n")
+            self.assertRegex(self.play(self.FRESH), r"game_launch system=N64 core=\S+/%s_libretro.so rom=" % core)
+            with open(os.path.join(self.run_dir, "retroarch-runtime.cfg")) as fh:
+                self.assertIn(f'core_options_path = "{self.options(name)}"\n', fh.read())
+            self.assertEqual(self.text(self.options("N64")), mine)
+            now = self.text(self.options("N64-mupen"))
+            self.assertIn(b'mupen64plus-EnableNativeResFactor = "1"\n', now)
+            self.assertNotIn(b"parallel-n64", now)
+            touch(self.options("N64-mupen"), now.replace(b'pak1 = "memory"', b'pak1 = "rumble"'))
+        self.assertIn(b'mupen64plus-pak1 = "rumble"\n', self.text(self.options("N64-mupen")))
+
+    def test_amiga_and_nintendo_ds(self):
+        """Each emulator's core, options and states, one folder of saves. The Nintendo DS's screens are laid out for this
+        device's screen, whatever a card from another says; the layout chosen in the game stays."""
+        shutil.rmtree(os.path.join(self.games, "Roms"))
+        for key, name, word, core, folder, opts, line in (
+                ("AMIGA", "G.adf", "puae2021", "puae2021", "PUAE 2021", "AMIGA", b'puae_floppy_write_redirect = "enabled"\n'),
+                ("AMIGA", "G.adf", "arqm68k", "arq_m68k", "arqM68K", "AMIGA-arqm68k", b'arq_m68k_key_y = "Space"\n'),
+                ("AMIGA", "G.hdf", "arqm68k", "puae2021", "PUAE 2021", "AMIGA", b'puae_mapper_y = "RETROK_SPACE"\n'),
+                ("NDS", "G.nds", "dsperate", "dsperate", "DSperate", "NDS", b'dsperate_layout = "large-small"\ndsperate_shape = "4:3"\n'),
+                ("NDS", "G.nds", "arqnds", "arq_nds", "arqNDS", "NDS-arqnds", b'arq_nds_layout = "large-small"\narq_nds_shape = "4:3"\n')):
+            with self.subTest(name=name, word=word):
+                shutil.rmtree(os.path.join(self.games, "Roms"), True)
+                rom = os.path.join(self.games, "Roms", folder_of(key), name)
+                touch(rom, b"rom")
+                settings_file(self.games, f"{key.lower()}_emulator={word}\n")
+                self.assertRegex(self.play(self.FRESH), r"game_launch system=%s core=\S+/%s_libretro.so rom=" % (key, core))
+                state = os.path.join(self.games, "States", folder_of(key), folder, "G.state.auto")
+                self.assertEqual(self.entries()[0]["state"], state)
+                with open(os.path.join(self.run_dir, "retroarch-runtime.cfg")) as fh:
+                    cfg = fh.read()
+                self.assertIn(f'core_options_path = "{self.options(opts)}"\n', cfg)
+                self.assertIn(f'savefile_directory = "{self.games}/Saves/{folder_of(key)}"\n', cfg)
+                self.assertIn(line, self.text(self.options(opts)))
+                self.play()
+                self.assertEqual(self.ra_env().get("PP_RESUME_LOAD"), state)
+        for opts, core in (("NDS", b"dsperate"), ("NDS-arqnds", b"arq_nds")):
+            settings_file(self.games, "nds_emulator=%s\n" % ("dsperate" if opts == "NDS" else "arqnds"))
+            touch(self.options(opts), core + b'_shape = "1:1"\n' + core + b'_layout = "stacked"\n')
+            self.play(self.FRESH)
+            self.assertEqual(self.text(self.options(opts)), core + b'_layout = "stacked"\n' + core + b'_shape = "4:3"\n')
+
+    def test_an_image_without_the_first_emulators(self):
+        """As one without the non-commercial cores: the next emulator starts the games, and the page has no such system."""
+        for core in ("parallel_n64_libretro.so", "puae2021_libretro.so"):
+            os.remove(os.path.join(self.cores, core))
+        self.assertEqual(settings_rows(self.play("waitall\npress START\nwaitlog host settings_rows\n"))[-3:], ["emulator-gba", "emulator-snes", "emulator-nds"])
+        for key, name, core in (("N64", "G.z64", "mupen64plus_next"), ("AMIGA", "G.adf", "arq_m68k")):
+            shutil.rmtree(os.path.join(self.games, "Roms"))
+            touch(os.path.join(self.games, "Roms", folder_of(key), name), b"rom")
+            out = self.play(self.FRESH)
+            self.assertRegex(out, r"game_launch system=%s core=\S+/%s_libretro.so rom=" % (key, core))
+            self.assertNotIn("host banner", out)
+            self.play()
+            self.assertEqual(self.ra_env().get("PP_RESUME_LOAD"), self.entries()[0]["state"])
+        shutil.rmtree(os.path.join(self.games, "Roms"))
+        touch(os.path.join(self.games, "Roms", "amiga", "Disk.hdf"), b"rom")
+        self.assertIn("game_no_core system=AMIGA core=puae2021_libretro.so\n", self.play("waitall\npress A\nwait\npress A\nwait\n"))
+
+    def test_a_game_on_several_disks(self):
+        """The list and the count have the .m3u alone. A disk that Recent games knows, and one found by its state, still start."""
+        shutil.rmtree(os.path.join(self.games, "Roms"))
+        psx = os.path.join(self.games, "Roms", "psx")
+        disk, m3u = os.path.join(psx, "Game (Disc 1).chd"), os.path.join(psx, "Game.m3u")
+        for name in ("Game (Disc 1).chd", "Game (Disc 2).chd", "Alone.chd"):
+            touch(os.path.join(psx, name), b"rom")
+        self.assertIn(" items=3 ", self.play("waitall\npress A\nwait\npress DOWN\npress Y\nwaitlog menu_back\n"))
+        self.assertEqual(self.entries()[0]["game"], disk)
+        touch(m3u, b"Game (Disc 1).chd\r\nGame (Disc 2).chd\r\n")
+        out = self.play(self.RECENT + "press A\nwaitlog menu_back\n")
+        self.assertIn(" items=2 ", out)
+        self.assertIn(disk, self.ra_args())
+        self.assertEqual(self.ra_env().get("PP_RESUME_LOAD"), self.entries()[0]["state"])
+        self.play("waitall\npress A\nwait\npress DOWN\npress DOWN\npress A\nwaitlog menu_back\n")  # round to the first: Alone, Game
+        self.play("waitall\npress A\nwait\npress DOWN\npress A\nwaitlog menu_back\n")
+        self.assertIn(m3u, self.ra_args())
+        self.assertEqual([e["game"] for e in self.entries()], [m3u, os.path.join(psx, "Alone.chd"), disk])
 
     def test_a_resumes_in_the_core_that_wrote_the_exit_save_y_starts_in_the_chosen_one(self):
         cores = ["gpsp", "mgba", "arqgba"]
@@ -7220,7 +7884,7 @@ V4_SETTINGS = ["tab-general", "volume", "brightness", "time", "power", "button-s
                "tab-apps", "files", "[xfer]", "ra-menu", "ra-reset", "input-test",
                "page-power", "screen-off", "sleep-after", "auto-off", "power-button",
                "page-time", "clock", "time-zone", "[time-auto]", "language",
-               "page-emulators", "emulator-gba", "emulator-snes"]
+               "page-emulators", "emulator-gba", "emulator-snes", "emulator-n64", "emulator-amiga", "emulator-nds"]
 
 
 def to_setting(rows, name):
@@ -7939,7 +8603,7 @@ class TestScraper(WifiCase):
                     "press RIGHT\npress RIGHT\npress DOWN\npress A\nwaitlog run=2 reason= done=14 total=150\nsnap progress\n"
                     "press X\nwaitlog ask=1\nsnap ask\npress A\nwaitlog run=5\nsnap stopped\npress B\nquit\n")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.scr_calls()[:2], ["start start --lang en", "usr1"])
+        self.assertEqual(self.scr_calls()[:2], [f"start start --lang en --top {self.games}", "usr1"])
         self.assertNotIn("Metroid", r.stdout)  # the game under way is shown, never logged
         with open(self.settings_txt) as fh:
             self.assertEqual(fh.read(), "boxart=on\nbox3d=off\nscreenshot=on\ntitle=off\nlogo=off\nlabel=on\nvideo=off\nrating=on\nsynopsis=on\n"
@@ -9536,10 +10200,23 @@ class TestFiles(Base):
     def test_recent_games_hint_only_while_it_can_open(self):
         """The home footer's "F Recent" (Recent games' button, chip.h f_name) only with Recent games on."""
         self.go("waitall\nsnap systems\nquit\n")
-        self.assertTrue(self.footer_colours("systems", 28, 36))  # "F Recent"
+        self.assertTrue(self.footer_colours("systems", 30, 38))  # "F Recent"
         settings_file(self.games, "game_switcher=off\n")
         self.go("waitall\nsnap systems\nquit\n")
-        self.assertEqual(self.footer_colours("systems", 26, 40), set())  # "A Open    Start Settings" alone
+        self.assertEqual(self.footer_colours("systems", 26, 52), set())  # "X Search    Start Settings" alone
+
+    def test_home_hints_with_the_searchs_button(self):
+        """The home footer's hints with the search on X, on Select and Off: each button's columns in the accent, the
+        actions grey, nothing after "F Recent"."""
+        dim, blue = bgr(0x8A94A0), bgr(HINTS["blue"])
+        for button, line in (("x", "X Search    Start Settings    F Recent"), ("select", "Select Search    Start Settings    F Recent"),
+                             ("off", "Start Settings    F Recent")):
+            settings_file(self.games, f"accent=blue\nsearch_button={button}\n")
+            self.go("waitall\nsnap systems\nquit\n")
+            for m in re.finditer(r"(\S+) (\S+)", line):
+                self.assertEqual(self.footer_colours("systems", *m.span(1)), {blue}, (button, m.group()))
+                self.assertEqual(self.footer_colours("systems", *m.span(2)), {dim}, (button, m.group()))
+            self.assertEqual(self.footer_colours("systems", len(line), 57), set(), button)
 
     def test_footer_button_names_in_the_accent(self):
         """Button names in a lighter tint of the accent (theme.c: 4.5:1 or more on the footer bar),
@@ -9548,15 +10225,15 @@ class TestFiles(Base):
         settings_file(self.games, "accent=blue\n")
         self.go("waitall\nsnap systems\nquit\n")
         blue = bgr(HINTS["blue"])
-        # "A Open    Start Settings    F Recent": F, Recent games' button, as the V4 names it (chip.h f_name)
-        for c0, c1, want in ((0, 1, blue), (2, 6, dim), (10, 15, blue), (16, 24, dim), (28, 29, blue), (30, 36, dim)):
+        # "X Search    Start Settings    F Recent": F, Recent games' button, as the V4 names it (chip.h f_name)
+        for c0, c1, want in ((0, 1, blue), (2, 8, dim), (12, 17, blue), (18, 26, dim), (30, 31, blue), (32, 38, dim)):
             self.assertEqual(self.footer_colours("systems", c0, c1), {want}, (c0, c1))
         self.assertEqual(self.px("systems", 600, 52 + 5), bgr(ACCENTS["blue"]), "the highlight: the accent")
         self.keep("systems", "footer-00-blue-systems")
         settings_file(self.games, "accent=rose\n")
         self.go("waitall\nsnap systems\npress START\nsnap settings\nquit\n")
         rose = bgr(HINTS["rose"])
-        for c0, c1, want in ((0, 1, rose), (2, 6, dim), (10, 15, rose), (16, 24, dim), (28, 29, rose), (30, 36, dim)):
+        for c0, c1, want in ((0, 1, rose), (2, 8, dim), (12, 17, rose), (18, 26, dim), (30, 31, rose), (32, 38, dim)):
             self.assertEqual(self.footer_colours("systems", c0, c1), {want}, (c0, c1))
         # Settings: "Left/Right Change    B Back"
         for c0, c1, want in ((0, 10, rose), (11, 17, dim), (21, 22, rose), (23, 27, dim)):
@@ -9687,13 +10364,13 @@ class TestGamesCardWriters(CardSlot, NetappsCase):
         self.assertRegex(out, r" files_abort job=copy stopped=1 result=cancelled ")
         self.assertLess(out.index("files_abort"), out.index("games_card_settle"))
         self.assertIn("files_screen close why=card", out)
-        self.assertEqual(os.listdir(os.path.join(self.games, "Bios")), [])
+        self.assertEqual(bios_files(self.games), [])
 
     def test_a_card_put_in_waits_for_a_copy(self):
         out = self.play(self.copying() + self.put(self.A) + self.SETTLED, PP_FAKE_COPY_DELAY_US="100000")
         self.assertNotIn("files_abort", out)
         self.assertLess(out.index(" files_copy "), out.index("games_card_settle"))
-        self.assertEqual(os.listdir(os.path.join(self.games, "Bios")), ["big.bin"])
+        self.assertEqual(bios_files(self.games), ["big.bin"])
         self.assertEqual(self.changes(out), [("2", "0")])
 
     def test_syncthing_is_stopped_for_the_change_and_follows_after_it(self):
@@ -9761,7 +10438,7 @@ class TestGamesCardWriters(CardSlot, NetappsCase):
         run = opened + "press UP\npress A\nwaitlog run=2\n"
         out = self.play(run + self.pull(self.A) + self.SETTLED, self.A, **env)
         with open(os.path.join(srun, "calls")) as fh:
-            self.assertEqual(fh.read().splitlines(), ["start start --lang en", "term"])
+            self.assertEqual(fh.read().splitlines(), [f"start start --lang en --top {self.place(self.A)}", "term"])
         self.assertLess(out.index("scraper end_run"), out.index("games_card_settle"))
         card = os.path.join(os.path.dirname(job), "card.txt")
         self.assertFalse(os.path.exists(job), "GAMES's own job, from before the run on the card")
@@ -10596,7 +11273,7 @@ class TestSystemLists(unittest.TestCase):
         after WonderSwan Color, Arcade and Neo Geo with one core, Ports (no core) last."""
         rk = self.sl.chip_systems("rk3326")
         self.assertEqual(rk, ["GBA", "GBC", "GB", "SGB", "NES", "SNES", "N64", "MD", "SMS", "GG", "SG1000", "SEGACD",
-                              "32X", "DC", "PS", "PSP", "PCE", "ARCADE", "NEOGEO", "NGP", "NGPC", "WSC", "WS", "SUPA", "A2600", "LYNX",
+                              "32X", "DC", "PS", "PSP", "PCE", "AMIGA", "NDS", "ARCADE", "NEOGEO", "NGP", "NGPC", "WSC", "WS", "SUPA", "A2600", "LYNX",
                               "PKM", "PICO8", "PORTS"])
         cores = dict(self.sl.system_cores())
         self.assertEqual((cores["WS"], cores["SUPA"]), (cores["WSC"], "potator_libretro.so"))
@@ -11855,7 +12532,7 @@ class TestSubmenus(SettingsCase):
         self.assertEqual(rows[rows.index("page-power") + 1:rows.index("page-time")],
                          ["screen-off", "sleep-after", "auto-off", "power-button"])
         self.assertEqual(rows[rows.index("page-time") + 1:rows.index("page-emulators")], ["clock", "time-zone", "language"])
-        self.assertEqual(rows[rows.index("page-emulators") + 1:], ["emulator-gba", "emulator-snes"])
+        self.assertEqual(rows[rows.index("page-emulators") + 1:], ["emulator-gba", "emulator-snes", "emulator-n64", "emulator-amiga", "emulator-nds"])
 
     def test_b_and_start_go_back_to_the_row_and_the_shoulders_do_nothing(self):
         for page in ("power", "time", "emulators"):
@@ -12736,6 +13413,36 @@ class TestTheme(Base):
         with_blank = self.pixels("list")
         self.go(script)
         self.assertEqual(self.pixels("list"), with_blank)
+
+    def home_screen(self, settings, env=None):
+        """The home screen at rest with these settings."""
+        settings_file(self.games, settings)
+        self.go("waitall\nwaitbattery\nwaittheme\nsnap home\nquit\n", env=env)
+        with open(os.path.join(self.frames, "home.fb"), "rb") as fh:
+            return fh.read()
+
+    def test_a_themes_hint_line_leaves_recent_out_where_it_does_not_fit(self):
+        """At 720x720 Large, Art Book Next has no room for "Recientes" beside "Select Buscar" in Spanish: the line is the
+        one with Recent games off. In Normal, and in English, it has."""
+        def recent_shown(settings):
+            env = {"PP_FAKE_SIZE": "720x720", "PP_LANG_DIR": LANG_DIR}
+            return self.home_screen(settings, env) != self.home_screen(settings + "game_switcher=off\n", env)
+        line = "theme=art-book-next\nsearch_button=select\n"
+        self.assertFalse(recent_shown(line + "language=es\ntext_size=large\n"))
+        self.assertTrue(recent_shown(line + "language=es\n"))
+        self.assertTrue(recent_shown(line + "text_size=large\n"))
+
+    def test_the_chinese_hint_line_is_in_the_themes_font(self):
+        """Art Book Next's hint line in Chinese, with the search on X, on Select and Off: not the menu's own font, which a
+        pack without the Chinese glyphs gives."""
+        size = 20  # home.help.font_size at 720x540
+        name = b"font/cjk-%d\0" % size
+        no_font = self.bad_theme(lambda b: b.replace(name, name.replace(b"cjk", b"cjx"), 1))
+        for button in ("x", "select", "off"):
+            settings = f"theme=art-book-next\nlanguage=zh\nsearch_button={button}\n"
+            shown = [self.home_screen(settings, {"PP_THEMES_DIR": d, "PP_LANG_DIR": LANG_DIR, "PP_CJK_FONT": CJK_FONT})
+                     for d in (THEMES_DIR, no_font)]
+            self.assertNotEqual(*shown, button)
 
     @linux(LINUX_STACK)
     def test_a_bad_theme_file_gives_the_list(self):
@@ -14395,6 +15102,51 @@ class TestShelf(Base):
         self.assertEqual(self.usage(), self.on_disk())
         del folder
 
+    @linux(LINUX_FS)
+    def test_covers_from_another_systems_images(self):
+        """Made from images/<game>-thumb; a picture deleted there takes its game's cover with it, a game deleted leaves
+        images/ as it is."""
+        self.theme()
+        self.games_in("GBA", ["Alpha.gba", "Beta.gba"])
+        images = os.path.join(self.games, "Roms", "gba", "images")
+        for i, n in enumerate(("Alpha", "Beta")):
+            touch(os.path.join(images, f"{n}-thumb.png"), cover_png(240, 240, i))
+        out = self.go(self.open_system({"GBA"}, "GBA") + "waitcount 2 cover_cache result=ok\nquit\n")
+        files = lambda: sorted(os.path.basename(p) for p in self.ppc_files())  # noqa: E731
+        self.assertEqual(files(), ["Alpha.ppc", "Beta.ppc"])
+        # Files: GAMES's top (Bios, PaperPlane, Roms, ...), Roms/gba: images, Alpha.gba, Beta.gba.
+        delete = "press Y\npress DOWN\npress DOWN\npress DOWN\npress A\npress A\nwaitfiles\n"
+        out = self.go("waitall\npress START\npress L1\n" + "press UP\n" * 4 + "press A\nwaitfiles\npress DOWN\npress DOWN\n"
+                      "press A\nwaitfiles\n" + roms_to("GBA") + "press A\nwaitfiles\npress DOWN\n" + delete +  # Alpha.gba
+                      "press UP\npress A\nwaitfiles\npress DOWN\n" + delete +                                  # images/Beta-thumb.png
+                      "sleep 1300\nquit\n")
+        self.assertIn("files_delete path=Roms/gba/Alpha.gba ", out)
+        self.assertIn("files_delete path=Roms/gba/images/Beta-thumb.png ", out)
+        self.assertEqual(files(), [])
+        self.assertEqual(os.listdir(images), ["Alpha-thumb.png"])
+
+    @linux(LINUX_FS)
+    def test_covers_from_a_tree_apart_from_the_games(self):
+        """Made from ES-DE/downloaded_media/gba/covers, which stays as it is; with a picture deleted there the game's next one
+        is on the Shelf."""
+        self.theme()
+        self.games_in("GBA", ["Alpha.gba", "Beta.gba"])
+        covers = os.path.join(self.games, "ES-DE", "downloaded_media", "gba", "covers")
+        for i, n in enumerate(("Alpha", "Beta")):
+            touch(os.path.join(covers, f"{n}.png"), cover_png(240, 240, i))
+        touch(os.path.join(covers, "Alpha.jpeg"), cover_png(240, 240, 2))
+        os.makedirs(os.path.join(self.games, "Bios"), exist_ok=True)
+        shelf = self.open_system({"GBA"}, "GBA")
+        # Files: GAMES's top is Bios, ES-DE, ...; covers is three folders below: Alpha.jpeg, Alpha.png, Beta.png.
+        self.go(shelf + "waitcount 2 cover_cache result=ok\nwaitshelf\nsnap both\npress START\npress L1\n" + "press UP\n" * 4 +
+                "press A\nwaitfiles\npress DOWN\n" + "press A\nwaitfiles\n" * 4 + "press DOWN\npress Y\n" + "press DOWN\n" * 3 +
+                "press A\npress A\nwaitfiles\nwaitall\nwaitworker\n" + "press B\nwaitfiles\n" * 5 +
+                "press B\nwait\nwaitcount 3 cover_cache result=ok\nwaitshelf\nsnap one\nquit\n")
+        self.assertEqual(sorted(os.listdir(covers)), ["Alpha.jpeg", "Beta.png"])
+        self.go(shelf + "snap afresh\nquit\n")
+        self.assertNotEqual(self.pixels("both"), self.pixels("one"))
+        self.assertEqual(self.pixels("one"), self.pixels("afresh"))
+
     @linux(LINUX_HELPER)
     def test_leaving_the_folder_drops_its_queue(self):
         """Back out of a folder while its covers are being made: the job under way ends, no other starts; the next
@@ -14463,7 +15215,7 @@ class TestShelf(Base):
         return {"GBA", "PS"}
 
     def launch_runs(self, systems, n):
-        play = "press A\nwaitlog menu_back\npress X\nwaitshelf\n"
+        play = "press A\nwaitlog menu_back\npress SELECT\nwaitshelf\n"
         out = self.go(self.open_system(systems, "GBA") + play * n + "press B\nwait\npress DOWN\npress A\nwait\nwaitshelf\n" +
                       play + "quit\n", env={"FAKE_RA_SLEEP": "0.4"}, timeout=90)
         spawn = [int(self.field(ln, "since_key_ms")) for ln in self.lines(out, "game_spawn")]
@@ -14501,7 +15253,7 @@ class TestShelf(Base):
         (held part way here), then any key puts the row at rest; PS (return none) comes back at rest."""
         self.theme()
         systems = self.motion_card()
-        out = self.go(self.open_system(systems, "GBA") + "snap rest\npress A\nwaitlog menu_back\nsnap eject\npress X\n"
+        out = self.go(self.open_system(systems, "GBA") + "snap rest\npress A\nwaitlog menu_back\nsnap eject\npress SELECT\n"
                       "waitshelf\nsnap after\nquit\n", env={"FAKE_RA_SLEEP": "0.3", "PP_EJECT_FREEZE": "0.4"})
         self.assertNotEqual(self.pixels("eject"), self.pixels("rest"))
         self.assertEqual(self.pixels("after"), self.pixels("rest"))

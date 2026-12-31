@@ -23,6 +23,8 @@ Roms/dreamcast/        Dreamcast (Flycast VL)             .chd .cdi .gdi .cue .m
 Roms/psx/              PlayStation (PCSX ReARMed)         .cue .chd .pbp .m3u .img .iso .exe
 Roms/psp/              PlayStation Portable (PPSSPP)      .iso .cso .chd .pbp
 Roms/pcengine/         PC Engine / TurboGrafx-16          .pce .cue .ccd .chd .toc .m3u .zip
+Roms/amiga/            Amiga (PUAE 2021)                 .adf .adz .dms .ipf .fdi .hdf .hdz .lha .cue .ccd .chd .iso .mds .nrg .m3u .zip .7z
+Roms/nds/              Nintendo DS (DSperate)            .nds .zip
 Roms/arcade/           Arcade (FinalBurn Neo)             .zip .7z
 Roms/neogeo/           Neo Geo (FinalBurn Neo)            .zip .7z     needs a BIOS
 Roms/ngp/              Neo Geo Pocket (RACE)              .ngp .zip
@@ -37,6 +39,8 @@ Roms/pico8/            PICO-8 carts (fake-08, or PICO-8)  .p8 .png
 Roms/ports/            Ports (PortMaster)                 .sh
 
 CD games: keep a .cue and its .bin files together. Only the .cue (or .chd, .m3u) is listed.
+Games on several disks: an .m3u beside them, a text file with each disk's file name on a line of its own. The menu
+then shows the .m3u and not the disks it names. Next disk: @hotkey_name@+X, Disc Control.
 Arcade and Neo Geo: a FinalBurn Neo 1.0.0.03 ROM set. Keep each game zipped and don't rename it:
 the menu shows its name, and leaves out zips FinalBurn Neo doesn't know.
 Dreamcast .gdi games: keep the .gdi and its track files together.
@@ -46,19 +50,26 @@ PICO-8: carts play in fake-08. With your own copy of PICO-8, copy its Raspberry 
 then Settings > Install PICO-8: every cart plays in PICO-8 itself, and Splore is first in the list. The
 Quit game hotkey closes it. Its saves and downloads: Saves/pico8/pico-8. No Recent games or states.
 PSP: standalone PPSSPP. @hotkey_name@+X: its menu. Its settings: Saves/PSP/SYSTEM.
-Other emulators for Game Boy Advance, Super Nintendo and PSP: Settings, Emulators.
+Amiga: what a game writes to its floppy disks is kept in Saves/amiga, and the files in Roms stay as they are.
+Hard disks (.hdf, .hdz) are written in Roms. D-pad: joystick. B: fire. A: second fire. Left or right stick:
+mouse. L2 and R2: its buttons. Select: keyboard. Start: Return. Y: Space. X: Left Alt. L1: Esc. R1: F1.
+Floppy games start on an A500, and those in a folder named amiga1200, in Roms or in Roms/amiga, on an A1200.
+Nintendo DS: L2 swaps the screens, held it changes their layout. Left or right stick: stylus. R2: touch.
+Without a stick, the hotkey D-pad as stick (Settings, Hotkeys) makes the D-pad the mouse or the stylus.
+Other emulators for Game Boy Advance, Super Nintendo, Nintendo 64, PSP, Amiga and Nintendo DS: Settings, Emulators.
 
 Box art and preview clips, optional, in the game's own folder:
   Roms/gba/boxart/<game>.png or .jpg   A picture beside the list.
   Roms/gba/video/<game>.mp4            A clip, played when you rest on the game.
   <game> is the game's file name without its extension:
     Roms/gba/Advance Wars (USA).gba  ->  Roms/gba/boxart/Advance Wars (USA).png
-  Hidden folders also work, used when these have nothing: .media/<game>.png, .videos/<game>.mp4
+  Used when these have nothing: other systems' .media/, .videos/, images/, videos/ and Imgs/ folders,
+  then ES-DE/downloaded_media/ or downloaded_media/ at the top of the card.
   Pictures: PNG or JPEG, about @boxart_size@ is ideal, at most 1000 x 1000 or so.
   Clips: MP4, H.264 video, 320 x 240 is ideal (480 x 360 at most), 30 fps or less, AAC sound.
   Settings: "Show preview video" (on), "Play preview audio" (on).
 
-Bios/         Your own BIOS files, for every system in Bios/ itself.
+Bios/         Your own BIOS files, in Bios/ itself but for the Amiga's.
               Mega-CD: bios_CD_U.bin, bios_CD_E.bin or bios_CD_J.bin (needed).
               PlayStation: scph1001.bin, scph5501.bin, scph7001.bin and others (optional).
               PC Engine CD: syscard3.pce (needed for CD games only).
@@ -66,6 +77,10 @@ Bios/         Your own BIOS files, for every system in Bios/ itself.
               Famicom Disk System (.fds): disksys.rom (needed).
               Dreamcast: dc_boot.bin and dc_flash.bin, in Bios/ or Bios/dc/ (optional).
               Atari Lynx: lynxboot.img (optional).
+              Amiga, in Bios/amiga/ and by exactly these names (needed): kick34005.A500 (floppy games),
+              kick40068.A1200 (.lha, .hdf and AGA games), kick40060.CD32 and kick40060.CD32.ext (CD32),
+              kick34005.CDTV (CDTV, with kick34005.A500), kick40063.A600 (optional). For .ipf: capsimg.so.
+              Nintendo DS: none needed.
               GBA: gba_bios.bin. Super Game Boy: sgb_bios.bin. Pokemon Mini: bios.min (all optional).
 Saves/        In-game saves, a folder per system (Saves/gba/, ...).
 States/       Save states, a folder per system and in it one per emulator (States/gba/gpSP/, ...).
@@ -90,7 +105,8 @@ PaperPlane/retroarch/                Overrides, remaps and game options saved fr
                                      Settings, "Reset RetroArch settings" removes this folder
                                      and retroarch.cfg.
 PaperPlane/core-options.cfg          Core options, written by RetroArch.
-PaperPlane/core-options-SGB.cfg      Super Game Boy's own options.
+PaperPlane/core-options-SGB.cfg      Super Game Boy's own options. Other systems have such a file too, and an
+                                     emulator that needs others: core-options-N64-mupen.cfg.
 PaperPlane/resume/                   The game to go back to at the next start. Safe to delete.
 PaperPlane/recent/                   Recent games: the list and each game's last frame. Safe to delete.
 @network_files@

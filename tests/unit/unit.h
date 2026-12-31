@@ -31,6 +31,9 @@ void puts_(const char *rel, const char *text);
 void be32(const char *rel, uint32_t v); /* 4 bytes, big-endian, as a device tree's cells */
 /* A zip of up to 8 stored files into out: its length (scrape_test.c). */
 size_t make_zip(unsigned char *out, const char *const *names, const char *const *datas, int n);
+struct pp_media_index;
+/* A file of the index by its path below g_dir/Roms/<system>; "" for none. */
+const char *media_rel(const struct pp_media_index *ix, uint32_t file);
 struct pp_settings;
 void parse(struct pp_settings *s, const char *text); /* pp_settings_parse of a string */
 
@@ -58,7 +61,9 @@ void test_cheevos_files(void);
 void test_ppinfo_values(void);
 void test_ppinfo_index(void);
 void test_ppinfo_files(void);
+void test_ppinfo_two_gamelists(void);
 void test_names(void);
+void test_names_media_tree(void);
 void test_names_clean(void);
 void test_names_folders(void);
 void test_names_old_folder(void);
@@ -69,6 +74,9 @@ void test_preview_boxes(void);
 void test_preview_rating_row(void);
 void test_preview_synopsis_timing(void);
 void test_stick(void);
+void test_search_fold(void);
+void test_search_query(void);
+void test_search_rank(void);
 void test_turn_for(void);
 void test_turn_copy(void);
 void test_unblit(void);
@@ -87,6 +95,7 @@ void test_emulators(void);
 void test_settings_game_list(void);
 void test_settings_menu_controls(void);
 void test_settings_tap_to_power(void);
+void test_settings_search_button(void);
 void test_settings_choices(void);
 void test_settings_picture(void);
 void test_settings_focus(void);
@@ -104,6 +113,10 @@ void test_idle(void);
 void test_idle_saver(void);
 void test_battery(void);
 void test_media_index(void);
+void test_media_places(void);
+void test_media_other_systems(void);
+void test_media_tree(void);
+void test_media_hidden_folders(void);
 void test_port_json(void);
 void test_port_gameinfo(void);
 void test_port_art(void);
@@ -137,6 +150,7 @@ void test_covers(void);
 void test_systems(void);
 void test_folder_names(void);
 void test_folders_read(void);
+void test_listing_playlists(void);
 void test_themes(void);
 void test_palettes(void);
 void test_hint_rule(void);

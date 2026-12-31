@@ -208,8 +208,9 @@ int pp_bios_own(const char *root, const struct pp_system *sys, char *out, size_t
 {
 	char dir[PATH_CAP];
 	struct dirent *e;
+	const char *folder = pp_system_bios_folder(sys);
 	int files = 0;
-	snprintf(out, len, "%s/Bios/%s", root, sys->key);
+	snprintf(out, len, "%s/Bios/%s", root, folder ? folder : sys->key);
 	/* The Dreamcast core's own Bios/dc is the same folder as Bios/DC on FAT and exFAT. */
 	snprintf(dir, sizeof dir, "%s%s", out, strcmp(sys->key, "DC") ? "" : "/dc");
 	DIR *d = opendir(dir);

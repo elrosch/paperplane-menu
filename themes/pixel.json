@@ -7,11 +7,11 @@
  "inputs": {
   "themes/pixel/OFL-Jersey10.txt": "436d5836064cec796c7ddde6fb4faeabdb6f2f17443a24a30d0c38b75d13f922",
   "themes/pixel/OFL-VT323.txt": "27d9af34210253e7ca1251fbace86c6f65b40031d6ce1a75493a1b2093631298",
-  "themes/pixel/README.txt": "f088c87cc01f1ba3dc90f38584e2df64dae558160c047f660cc524ee76821c20",
+  "themes/pixel/README.txt": "848f1a4943eacf5202266dc7181f03e1effdcfa7b67db83e28e881e68465822b",
   "themes/pixel/art-src/bubble.png": "0fdf60fefd64792095afcce96d380613e3e6e195b6d4bfb8cc02a00f6a66ac4d",
   "themes/pixel/art-src/dinos.png": "f43fe8d4e400134bd3e94df6a0d980cb3a958aa7e367f17778822372e42f7d4c",
   "themes/pixel/art-src/speckles.png": "96e81bab8960189d057e8bb00bf83a0b4abc0c2103250b39fc376eea236b9f5d",
-  "themes/pixel/art.json": "74d346aeb45d8de72c59d276a98ca8eec0aa3e6f7218350377524cf6e8a0fe08",
+  "themes/pixel/art.json": "d1c397bbd1dd6e6760bf203004faca5b0a20eac2890b1a3a85e199df6bb396b7",
   "themes/pixel/fonts/Jersey10-Regular.ttf": "db9cbd091617048a145d249daa2b815fe7083be6ab66ac26626e21a4e01c3e82",
   "themes/pixel/fonts/VT323-Regular.ttf": "cf4de751ada78ceac033dbe16a687742939995b77bc2a052ae17a4957958594d",
   "themes/pixel/icons-src/dreamcast.png": "958ebe6203b354deb0e96d634996d56e07530f9c23a2dc78bf9f7bb171fbf701",
@@ -22,6 +22,7 @@
   "themes/pixel/icons-src/mastersystem.png": "698158bb72e3f03cfb511e0dbe2baffde1929fcd0a6b4dc9bb80ab74c50d548d",
   "themes/pixel/icons-src/megadrive.png": "d0721166a3a6e2456db34af9a770a6ae6e721bdadafd8f90ff3b4dbc54302714",
   "themes/pixel/icons-src/n64.png": "492e0119e2072cd6f8b8a0e7b4a191f28ec5f8993de4e0896078fbca95d4d7ef",
+  "themes/pixel/icons-src/nds.png": "85e6c1d820c8d0c4d8d7a791501b34a2fdb861612c8e2757c90a55a1b72b0545",
   "themes/pixel/icons-src/nes.png": "32b3c43038221c4bcf2d4295371310bd3e84c139fee6af81a70fe650f579745e",
   "themes/pixel/icons-src/ngp.png": "cb8a34d42a8a739b61efee92689bcaf625fc405543909d3cbd8b51c7ee2df3d6",
   "themes/pixel/icons-src/ngpc.png": "b9b6c657d724300070b34e24907d92baadc7202640b80124bf0a1a24d64a6352",
@@ -36,21 +37,21 @@
   "themes/pixel/icons-src/snes.png": "0baec76b9d18e7b07d6d8033a6614b046a5eb7e3e757662e8865a96e297a902b",
   "themes/pixel/icons-src/tools.png": "71a2c0a5c6d9f337d37a6cff16dfc380766e9047150258003ee51779875f3e7e",
   "themes/pixel/icons-src/wonderswancolor.png": "f82e85bc64d840ae722650d84b52b8374113dc8f1fdff00941187b6076787a96",
-  "themes/pixel/theme.txt": "394384702035b63fed645eb905d392834647bc4d9478da6f35e47f3f8c657ff1",
+  "themes/pixel/theme.txt": "34db0dc4f6e7cb1c156c6ad9e1e0a5e2ee77c7fcc36d24407dc0f786a279f339",
   "NotoSansSC-Medium.otf": "7633f5a016d4dd95e685a69633d818aabc4644c4b08e26bd35b1b30c45ed5dda"
  },
  "outputs": {
-  "1024x768.pack": "a6863f0e6a7e528d7995bb45e375eb449312ac0f01d1f288d42db9a47826e88c",
-  "640x480.pack": "dc189cc7a817f89cead919df8688b67408de2626122dd348e8fddbc7bc9fba5b",
-  "720x480.pack": "e99ebb6dde09a40ba71a19e207304e051130262e5c6110f13c658e8df6ced896",
-  "720x540.pack": "55a244b4fe8cd5ae3feef9e3d7e95e0438b894873d6fbdcfda500ba039e2150f",
-  "720x720.pack": "650eb92cc246d06a67756dea10f63de56689280990aa392acdae312dd07728f7",
-  "854x480.pack": "fc67dafec4a4179b3a04812ce55c635fdac0b014ee0053a317aaa0ea43ea6f85",
-  "960x720.pack": "fb0053ceaa167b0e90d53532763352834c1240152b33f8bf6e0d99b58a75202e",
+  "1024x768.pack": "cffe8ebedca54f5e238eacc4a4731ad8ec474555755f93f2a7db01d2250e0312",
+  "640x480.pack": "02551397decf8138c2f0eb4bd47eff7d30f28a669b1de8a647ab27dd3f1e8e55",
+  "720x480.pack": "44d6546a001dd8ca70431a73800536c967317b173fb80aefdf61ae56a2bf8bbb",
+  "720x540.pack": "2e3128c5137c3939698ba12ba20445bd92253bc7f501fb8de4a360bbdac1bb95",
+  "720x720.pack": "d6da400979ed64683eb01faf11ebfaeaf5be0c46d4e2e8f965357b022d53b56b",
+  "854x480.pack": "6bebd263216a3b51c413925357071650bc5c7b517a8ff6dd2a4624392431916d",
+  "960x720.pack": "aff08697405a34fd735198fde3b4ed5e5cb6c7c490fbe179b09d703679121d95",
   "OFL-Jersey10.txt": "436d5836064cec796c7ddde6fb4faeabdb6f2f17443a24a30d0c38b75d13f922",
   "OFL-NotoSansSC.txt": "169e18e91aa954e80fac2377a7752374b5163c983c8bb833dffbe19f450e579b",
   "OFL-VT323.txt": "27d9af34210253e7ca1251fbace86c6f65b40031d6ce1a75493a1b2093631298",
-  "README.txt": "f088c87cc01f1ba3dc90f38584e2df64dae558160c047f660cc524ee76821c20",
-  "theme.txt": "394384702035b63fed645eb905d392834647bc4d9478da6f35e47f3f8c657ff1"
+  "README.txt": "848f1a4943eacf5202266dc7181f03e1effdcfa7b67db83e28e881e68465822b",
+  "theme.txt": "34db0dc4f6e7cb1c156c6ad9e1e0a5e2ee77c7fcc36d24407dc0f786a279f339"
  }
 }

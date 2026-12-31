@@ -4,6 +4,7 @@
 are used, asked about or left alone, whose folders they get, and what was chosen for them.
 
   python3 -I tests/test_gamescard.py"""
+import errno
 import os
 import re
 import shlex
@@ -121,8 +122,8 @@ class Slot(unittest.TestCase):
     def go(self, *words, cut=None, code=0):
         """The menu's life from a start on: the state after each word."""
         self.power_off()
-        env = dict(os.environ, PP_GAMESCARD_DEV=self.dev, PP_GAMESCARD_DIR=self.card, PP_GAMESCARD_WAIT_MS="0",
-                   PAPERPLANE_RUN=self.tmp, **{"PP_FATREPAIR": "/usr/bin/true", **self.env})
+        env = dict(os.environ, PP_GAMESCARD_DEV=self.dev, PP_GAMESCARD_DIR=self.card, PAPERPLANE_RUN=self.tmp,
+                   **{"PP_FATREPAIR": "/usr/bin/true", "PP_GAMESCARD_WAIT_MS": "0", **self.env})
         if cut is not None:
             env["PP_FAKE_GAMESCARD_CUT"] = str(cut)
         r = subprocess.run([BIN, self.games, "start", *words], env=env, capture_output=True, text=True, timeout=60)
@@ -230,10 +231,10 @@ class TestKinds(Slot):
         self.assertEqual(self.state("list", "bios"), self.USED)
         self.assertEqual(self.over("Roms"), ".")
         self.assertEqual(self.over("Bios"), "bios")
-        self.assertEqual(self.games_listed(), ["GBA Other.gba", "GBA images", "SNES Game.sfc"])
+        self.assertEqual(self.games_listed(), ["GBA Other.gba", "SNES Game.sfc"])
         self.assertEqual(self.tree(), sorted(before + ["Saves", "States", "Screenshots"]))
         self.assertEqual(self.state("list"), self.USED)  # with our folders on it
-        self.assertEqual(self.games_listed(), ["GBA Other.gba", "GBA images", "SNES Game.sfc"])
+        self.assertEqual(self.games_listed(), ["GBA Other.gba", "SNES Game.sfc"])
 
     def test_three_systems_at_the_top(self):
         self.insert("gba/", "snes/", "nes/")
@@ -247,6 +248,28 @@ class TestKinds(Slot):
         self.assertEqual((self.over("Roms"), self.over("Bios")), ("roms", "roms/bios"))
         self.assertEqual(self.games_listed(), ["PORTS A.sh", "SNES Game.sfc"])
         self.assertEqual(self.tree(), sorted(before + ["Saves", "States", "Screenshots"]))
+
+
+class TestReady(Slot):
+    """A card whose device is there at the start, but cannot be read."""
+
+    def record(self):
+        with open(os.path.join(self.tmp, "games_card")) as fh:
+            return dict(w.split("=", 1) for w in fh.read().split())
+
+    def test_a_card_that_can_be_read_a_moment_later_is_used(self):
+        self.insert("Roms/gba/a.gba")
+        self.env = {"PP_FAKE_GAMESCARD_EARLY": "3", "PP_GAMESCARD_WAIT_MS": "60000"}
+        self.assertEqual(self.state(), self.USED)
+        self.assertEqual(self.record()["errno"], "0")
+
+    def test_a_card_that_never_can_is_reported(self):
+        with open(self.dev, "wb"):
+            pass  # a read gets nothing
+        self.env = {"PP_GAMESCARD_WAIT_MS": "20"}
+        s = self.go()[0]
+        self.assertEqual((s["used"], s["offered"], s["notice"]), (0, 0, UNREADABLE))
+        self.assertEqual((self.record()["result"], self.record()["errno"]), ("cannot_read", str(errno.EIO)))
 
 
 class TestExt4(Slot):

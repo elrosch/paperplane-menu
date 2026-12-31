@@ -35,10 +35,11 @@ void pp_saves_path(const char *root, const struct pp_system *sys, const char *ro
 int pp_saves_there(const char *root, const struct pp_system *sys, const char *rom);
 int pp_states_there(const char *root, const struct pp_system *sys, const char *rom);
 
-/* RetroArch's system folder for sys's games: Bios, with every system's files; or Bios/<key> while it has files, where
- * 0.1.0 and MinUI look for them (names_rename.h moves 0.1.0's). sys NULL: Bios. */
+/* RetroArch's system folder for sys's games: Bios, with every system's files; or while it has files, the system's own
+ * (systems.h pp_system_bios_folder) or Bios/<key>, where 0.1.0 and MinUI look for them (names_rename.h moves 0.1.0's).
+ * sys NULL: Bios. */
 void pp_bios_dir(const char *root, const struct pp_system *sys, char *out, size_t len);
-/* root/Bios/<key> in out. 1 when it has files for sys's games. */
+/* That folder in out. 1 when it has files for sys's games. */
 int pp_bios_own(const char *root, const struct pp_system *sys, char *out, size_t len);
 
 /* The file's name in rom's path into *file, and the length of it without its extension: the name of its saves and

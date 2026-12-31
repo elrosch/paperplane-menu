@@ -85,6 +85,12 @@ def bios_ram():
     return b"HUBM" + raw(2044)
 
 
+def dsv(data):
+    """As DraStic and DeSmuME write it."""
+    return (data + b"|<--Snip above here to create a raw sav by excluding this DeSmuME savedata footer:" +
+            struct.pack("<6I", len(data), len(data), 0, 2, 0, 0) + b"|-DESMUME SAVE-|")
+
+
 def md_rom(start=0x200001, magic=b"SEGA MEGA DRIVE "):
     b = bytearray(1024)
     b[0x100:0x110] = magic
@@ -94,12 +100,13 @@ def md_rom(start=0x200001, magic=b"SEGA MEGA DRIVE "):
 
 GOOD = {"GB": raw(8192), "GBC": raw(32768), "SGB": raw(2048), "GBA": raw(65536), "NES": raw(8192), "SNES": raw(2048), "MD": raw(65536),
         "32X": raw(300), "SMS": raw(32768), "GG": raw(32768), "SEGACD": cd_ram(), "N64": n64(), "PS": memory_card(), "PCE": bios_ram(),
-        "NGP": ngf(), "NGPC": ngf(), "WS": raw(128), "WSC": raw(262144), "LYNX": raw(128), "PKM": raw(8192)}
+        "NGP": ngf(), "NGPC": ngf(), "WS": raw(128), "WSC": raw(262144), "LYNX": raw(128), "PKM": raw(8192),
+        "AMIGA": raw(1024), "NDS": raw(65536)}
 FOLDER = {"GB": "gb", "GBC": "gbc", "SGB": "sgb", "GBA": "gba", "NES": "nes", "SNES": "snes", "MD": "megadrive", "32X": "sega32x",
           "SMS": "mastersystem", "GG": "gamegear", "SEGACD": "segacd", "N64": "n64", "PS": "psx", "PCE": "pcengine", "NGP": "ngp", "NGPC": "ngpc",
-          "WS": "wonderswan", "WSC": "wonderswancolor", "LYNX": "atarilynx", "PKM": "pokemini"}
-EXT = {"SGB": "gb", "SNES": "sfc", "MD": "md", "32X": "32x", "SEGACD": "cue", "N64": "z64", "PS": "cue", "NGPC": "ngc", "LYNX": "lnx", "PKM": "min"}
-END = {"NGP": ".ngf", "NGPC": ".ngf", "LYNX": ".eeprom", "PKM": ".eep"}
+          "WS": "wonderswan", "WSC": "wonderswancolor", "LYNX": "atarilynx", "PKM": "pokemini", "AMIGA": "amiga", "NDS": "nds"}
+EXT = {"SGB": "gb", "SNES": "sfc", "MD": "md", "32X": "32x", "SEGACD": "cue", "N64": "z64", "PS": "cue", "NGPC": "ngc", "LYNX": "lnx", "PKM": "min", "AMIGA": "cue"}
+END = {"NGP": ".ngf", "NGPC": ".ngf", "LYNX": ".eeprom", "PKM": ".eep", "AMIGA": ".nvr"}
 
 
 def nfc(name):
@@ -451,6 +458,90 @@ class TestOurs(Card):
             self.assertIn("newer -\n", self.run_words("newer", "GBA", "Roms/gba/Game.gba"))
 
 
+class TestPlaylist(Card):
+    def test_a_disc_played_by_itself(self):
+        """The list has only the .m3u: the save of the disc played last is its first one."""
+        self.put("Roms/psx/Game.m3u", b"Game (Disc 1).cue\nDiscs/Game (Disc 2).cue\n")
+        self.put("Roms/psx/Game (Disc 1).cue")
+        self.put("Saves/psx/Game (Disc 1).srm", memory_card(), when=OLD)
+        self.put("Saves/psx/Game (Disc 2).srm", memory_card()[:-1] + b"2", when=NEW)
+        log = self.fetched("PS", "Roms/psx/Game.m3u", "psx/Game.srm", memory_card()[:-1] + b"2", when=NEW)
+        self.assertEqual((log["from"], log["found"]), ("disk", "2"))
+
+
+class TestNintendoDS(Card):
+    ROM = "Roms/nds/Game.nds"
+
+    def test_every_place(self):
+        """Always as Game.srm, which both of our cores read; a .dsv without its footer."""
+        data = raw(8192)
+        for rel, from_ in (("Roms/nds/Game.sav", "beside"), ("Roms/nds/Game.dsv", "beside"), ("Roms/nds/backup/Game.dsv", "backup"),
+                           ("Roms/nds/melonDS/Game.sav", "core_folder"),
+                           ("Saves/nds/Game.sav", "saves"), ("Saves/nds/Game.dsv", "saves"), ("Saves/nds/advanced_drastic/saves/Game.dsv", "saves"),
+                           ("Saves/nds/dsperate/Game.sav", "saves"), ("MUOS/save/drastic/backup/Game.dsv", "muos"),
+                           ("MUOS/save/drastic-legacy/backup/Game.dsv", "muos"), ("MUOS/save/file/melonDS DS/Game.srm", "muos_retroarch"),
+                           ("MUOS/pickles/sram/melondsds/nds/Game.srm", "muos"), ("MUOS/pickles/sram/melonds/Game.sav", "muos")):
+            with self.subTest(rel=rel):
+                self.fresh()
+                self.put(self.ROM)
+                self.put(rel, dsv(data) if rel.endswith("dsv") else data)
+                log = self.fetched("NDS", self.ROM, "nds/Game.srm", data)
+                self.assertEqual((log["from"], log["result"]), (from_, "changed" if rel.endswith("dsv") else "copied"))
+
+    def test_a_game_in_a_folder(self):
+        self.put("Roms/nds/RPG/Game.nds")
+        self.put("Roms/nds/backup/Game.dsv", dsv(raw(512)))
+        self.fetched("NDS", "Roms/nds/RPG/Game.nds", "nds/Game.srm", raw(512))
+
+    def test_no_gba_s_own_format(self):
+        self.put(self.ROM)
+        self.put("Roms/nds/Game.sav", b"NocashGbaBackupMediaSavDataFile\x1a" + raw(9000))
+        self.skipped("NDS", self.ROM, "compressed")
+
+    def test_the_newest(self):
+        self.put(self.ROM)
+        self.put("Roms/nds/backup/Game.dsv", dsv(raw(8192, 1)), when=OLD)
+        self.put("Saves/nds/Game.sav", raw(8192, 2), when=NEW)
+        self.fetched("NDS", self.ROM, "nds/Game.srm", raw(8192, 2), when=NEW)
+
+    def test_never_over_ours(self):
+        self.put(self.ROM)
+        self.put("Saves/nds/Game.srm", raw(8192, 1), when=OLD)
+        self.put("Saves/nds/Game.sav", raw(8192, 2), when=NEW)
+        self.assertEqual(self.fetch("NDS", self.ROM), {})
+        self.assertEqual(self.made, [])
+
+    def test_a_write_cut_off_is_no_save(self):
+        self.put(self.ROM)
+        self.put("Saves/nds/Game.srm.new", raw(8192))
+        self.nothing("NDS", self.ROM)
+
+    def test_a_large_one(self):
+        self.put(self.ROM)
+        self.put("Roms/nds/Game.dsv", dsv(raw(251) * (1 << 17) + bytes((64 << 20) - 251 * (1 << 17))))
+        log = self.fetch("NDS", self.ROM)
+        self.assertEqual((log["result"], log["wrote"]), ("changed", str(64 << 20)))
+
+
+class TestAmiga(Card):
+    def test_a_cd_game(self):
+        for rel in ("Saves/amigacd32/Game.nvr", "MUOS/save/file/PUAE 2021/Game.nvr", "MUOS/save/file/PUAE/Game.nvr", "Roms/amigacd32/Game.nvr"):
+            with self.subTest(rel=rel):
+                self.fresh()
+                self.put("Roms/amigacd32/Game.chd")
+                self.put(rel, GOOD["AMIGA"])
+                self.fetched("AMIGA", "Roms/amigacd32/Game.chd", "amiga/Game.nvr", GOOD["AMIGA"])
+
+    def test_a_game_with_a_changed_disk(self):
+        """Either emulator's file is the game's save: nothing is looked for."""
+        for name in ("Game_save.adf.gz", "Game.disks", "Game.hdsaves", "Game.nvr", "Game.srm"):
+            with self.subTest(name=name):
+                self.fresh()
+                self.put("Roms/amiga/Game.adf")
+                self.put("Saves/amiga/" + name)
+                self.assertEqual(self.fetch("AMIGA", "Roms/amiga/Game.adf"), {})
+
+
 class TestFit(Card):
     def beside(self, key, data, name=None, rom=b"game", **kw):
         self.fresh()
@@ -465,10 +556,11 @@ class TestFit(Card):
 
     def test_lengths(self):
         good = {"GB": (512, 2048, 8192, 32768, 65536, 131072), "SGB": (512, 131072), "GBA": (512, 8192, 32768, 65536, 131072, 139264), "NES": (1, 8192, 65536),
-                "SNES": (2048, 4096, 131072), "32X": (1, 65536), "WS": (128, 1024, 524288), "LYNX": (128, 2048), "PKM": (8192,)}
+                "SNES": (2048, 4096, 131072), "32X": (1, 65536), "WS": (128, 1024, 524288), "LYNX": (128, 2048), "PKM": (8192,), "AMIGA": (1024, 32768),
+                "NDS": (512, 8192, 49152, 524288, 1048576, 8388608)}
         bad = {"GB": (1, 8200, 262144), "SGB": (32816,), "GBA": (8, 8193, 139280), "NES": (65537, 65500 * 2), "SNES": (512, 3000, 262144), "MD": (65537,),
                "32X": (65537,), "SMS": (131072,), "GG": (70000,), "SEGACD": (8191, 524288), "N64": (2048, 131072, 296961), "PS": (131071, 131072 + 128), "PCE": (8192,),
-               "WS": (256, 600000), "LYNX": (64, 4096), "PKM": (8191,)}
+               "WS": (256, 600000), "LYNX": (64, 4096), "PKM": (8191,), "AMIGA": (2048,), "NDS": (100, (64 << 20) + 1)}
         for key, sizes in good.items():
             for n in sizes:
                 with self.subTest(key=key, n=n):

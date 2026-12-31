@@ -1,18 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* PaperPlane menu and pp-scrape: a system's info index, GAMES/PaperPlane/Cache/Info/<SYS>.ppi: each game's name,
  * rating, synopsis and release year from Roms/<SYS>/gamelist.xml (the file pp-scrape, knulli, Batocera, ROCKNIX and
- * Skraper write), in a form the menu reads without parsing XML: a small table of records read whole when a system's folder is
+ * Skraper write) and, for what that one lacks, from the one in a media tree (listing.h pp_media_tree), in a form the menu
+ * reads without parsing XML: a small table of records read whole when a system's folder is
  * read (names.h) and when its list is shown (gameinfo.h), and each synopsis read alone, when its game is selected.
  *
  * The file, little-endian:
- *   0    8           "PPINFO3\0"
- *   8    8           the gamelist.xml it was made from: its size in bytes,
+ *   0    8           "PPINFO4\0"
+ *   8    8           the folder's gamelist.xml: its size in bytes,
  *   16   8           its modification time, seconds,
- *   24   4           and nanoseconds (the stamp: the index is current while these three match the file's)
- *   28   4           n, the number of records
- *   32   4           the pool's bytes
- *   36   4           FNV-1a (32 bit) of the records and the pool
- *   40   16 x n      the records, sorted by path (ppi_cmp):
+ *   24   4           and nanoseconds; all 0 for no file
+ *   28   20          the same of the tree's (the stamp: the index is current while both match the files')
+ *   48   4           n, the number of records
+ *   52   4           the pool's bytes
+ *   56   4           FNV-1a (32 bit) of the records and the pool
+ *   60   16 x n      the records, sorted by path (ppi_cmp):
  *                      u32 the path's offset in the pool, u16 its length, u8 the rating in half stars 0..10
  *                      (PPI_NO_RATING: none), u8 the name's length (0: none), u32 the synopsis's offset in the file,
  *                      u16 its length (0: none), u16 the release year (0: none)
@@ -28,8 +30,8 @@
 
 #include "ss_gamelist.h"
 
-#define PPI_MAGIC "PPINFO3\0"
-#define PPI_HEAD 40
+#define PPI_MAGIC "PPINFO4\0"
+#define PPI_HEAD 60
 #define PPI_REC 16
 #define PPI_NO_RATING 255
 #define PPI_TEXT_MAX 8192     /* a synopsis's bytes: longer ones are cut */
@@ -37,11 +39,14 @@
 #define PPI_MAX_GAMES 65536
 #define PPI_DIR "PaperPlane/Cache/Info" /* under GAMES */
 
-/* The gamelist.xml an index was made from. */
+/* The gamelists an index is made from: the folder's own, and the media tree's, which fills in what the own one lacks. */
+struct ppi_files { char own[900], more[900]; }; /* more "" for none */
 struct ppi_stamp {
-	uint64_t size;
-	int64_t sec;
-	int32_t nsec;
+	struct ppi_file {
+		uint64_t size;
+		int64_t sec;
+		int32_t nsec;
+	} own, more; /* all 0: no file */
 };
 
 struct ppi_rec {
@@ -85,23 +90,28 @@ const char *ppi_key(const char *path, size_t *len);
 /* Two keys compared as FAT names them: ASCII letters in any case. */
 int ppi_cmp(const char *a, size_t alen, const char *b, size_t blen);
 
-/* The whole index for a parsed gamelist g (ss_gamelist.h) of stamp st: a new buffer (*len its bytes), or NULL (no
- * memory, more than PPI_MAX_GAMES games). An entry without a path, or with the path of one before it, is left out;
- * one with neither a name, a rating, a synopsis nor a year too. */
-uint8_t *ppi_make(const struct gamelist *g, const struct ppi_stamp *st, size_t *len);
-/* ppi_make's file written for g to path (its folder made), under a temporary name, synced and renamed. 0, or -1. */
-int ppi_write(const struct gamelist *g, const struct ppi_stamp *st, const char *path);
+/* The gamelists of a folder under games/Roms; texts: pp_media_tree's. */
+void ppi_files_of(const char *games, const char *texts, const char *folder, struct ppi_files *f);
+/* The whole index for the parsed gamelists own and more (ss_gamelist.h) of stamp st: a new buffer (*len its bytes), or
+ * NULL (no memory, more than PPI_MAX_GAMES games). Each of a game's texts is own's where that has it, else more's. In one
+ * file an entry without a path, or with the path of one before it, is left out; one with neither a name, a rating, a
+ * synopsis nor a year too. */
+uint8_t *ppi_make(const struct gamelist *own, const struct gamelist *more, const struct ppi_stamp *st, size_t *len);
+/* ppi_make for the files f; NULL too when neither can be read (ss_gamelist.h). */
+uint8_t *ppi_from(const struct ppi_files *f, const struct ppi_stamp *st, size_t *len);
+/* ppi_make's file written to path (its folder made), under a temporary name, synced and renamed. 0, or -1. */
+int ppi_write(const struct gamelist *own, const struct gamelist *more, const struct ppi_stamp *st, const char *path);
 /* An index's bytes b (ppi_make) to path, as ppi_write. 0, or -1. */
 int ppi_save(const char *path, const uint8_t *b, size_t len);
-/* gamelist.xml at src read and its index written to dst. 0; 1 when src is missing (nothing written, an old index at
- * dst removed); -1 when src cannot be read or is refused (ss_gamelist.h), or dst cannot be written. */
-int ppi_build(const char *src, const char *dst);
-/* The stamp of the file at path: 0, or -1 (missing, not a file). */
-int ppi_stamp_of(const char *path, struct ppi_stamp *st);
+/* The files read and their index written to dst. 0; 1 when both are missing (nothing written, an old index at dst
+ * removed); -1 when ppi_from has none, or dst cannot be written. */
+int ppi_build(const struct ppi_files *f, const char *dst);
+/* The stamp of the files: 0, or -1 (both missing, or the own one cannot be looked at: errno). */
+int ppi_stamp_of(const struct ppi_files *f, struct ppi_stamp *st);
 /* The index of path read: its table into t, the file open in *fd for the texts. 0, or -1 (missing, refused). */
 int ppi_read(const char *path, struct ppi_table *t, int *fd);
 int ppi_same_stamp(const struct ppi_stamp *a, const struct ppi_stamp *b);
-/* ppi_read, when the index is the one of the gamelist of stamp st: 1; else 0, with nothing kept and *fd -1. */
+/* ppi_read, when the index is the one of the gamelists of stamp st: 1; else 0, with nothing kept and *fd -1. */
 int ppi_read_current(const char *path, const struct ppi_stamp *st, struct ppi_table *t, int *fd);
 /* One maker of an index at a time in the menu, held from finding it stale until it is written: whoever waited looks at
  * the index again. */

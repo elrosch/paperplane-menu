@@ -79,9 +79,9 @@ static void wait_unpaused(void)
 	while (g_paused) pthread_cond_wait(&g_cv, &g_m);
 }
 
-struct build { char src[700], dst[700]; int rc; };
+struct build { const struct ppi_files *src; const char *dst; int rc; };
 
-/* The index made from the gamelist, on a thread of its own at nice 19 and the idle I/O class (as the resume screen's
+/* The index made from the gamelists, on a thread of its own at nice 19 and the idle I/O class (as the resume screen's
  * reader, worker.c), so that the menu and the card's other reads go first. */
 static void *build_main(void *arg)
 {
@@ -95,17 +95,14 @@ static void *build_main(void *arg)
 	return NULL;
 }
 
-static char failed_sys[GI_SYS]; /* a gamelist the index could not be made from, by its stamp: not tried again */
+static char failed_sys[GI_SYS]; /* gamelists the index could not be made from, by their stamp: not tried again */
 static struct ppi_stamp failed;
 
 /* sys's index dst made again from src, as load, which has ppi_lock: it is let go here. */
-static int build(const char *sys, const char *src, const char *dst, const struct ppi_stamp *st, uint64_t t0,
+static int build(const char *sys, const struct ppi_files *src, const char *dst, const struct ppi_stamp *st, uint64_t t0,
                  struct ppi_table *t, int *fd)
 {
-	struct build b;
-	snprintf(b.src, sizeof b.src, "%s", src);
-	snprintf(b.dst, sizeof b.dst, "%s", dst);
-	b.rc = -1;
+	struct build b = { src, dst, -1 };
 	pthread_t th;
 	if (pthread_create(&th, NULL, build_main, &b) == 0) pthread_join(th, NULL);
 	ppi_unlock();
@@ -125,13 +122,16 @@ static int build(const char *sys, const char *src, const char *dst, const struct
 static int load(const char *folder, struct ppi_table *t, int *fd)
 {
 	const uint64_t t0 = pp_now_ms();
-	char src[700], dst[700], buf[PP_FOLDER_NAME];
-	snprintf(src, sizeof src, "%s/Roms/%s/gamelist.xml", pp_games_root(), folder);
+	char dst[700], buf[PP_FOLDER_NAME];
+	struct pp_media_tree tree;
+	struct ppi_files src;
+	pp_worker_tree(&tree);
+	ppi_files_of(pp_games_root(), tree.texts, folder, &src);
 	const struct pp_system *of = pp_folder_system(folder, strlen(folder));
 	const char *sys = of ? pp_folder_index(of, folder, buf, sizeof buf) : folder;
 	ppi_path(pp_games_root(), sys, dst, sizeof dst);
 	struct ppi_stamp st;
-	if (ppi_stamp_of(src, &st)) {
+	if (ppi_stamp_of(&src, &st)) {
 		pp_log_event("game_info", "system=%s state=none", sys);
 		return T_MISSING;
 	}
@@ -141,7 +141,7 @@ static int load(const char *folder, struct ppi_table *t, int *fd)
 		wait_unpaused();
 		pthread_mutex_unlock(&g_m);
 		ppi_lock(); /* the worker may be writing it (names.h): looked at again */
-		if (!ppi_read_current(dst, &st, t, fd)) return build(sys, src, dst, &st, t0, t, fd);
+		if (!ppi_read_current(dst, &st, t, fd)) return build(sys, &src, dst, &st, t0, t, fd);
 		ppi_unlock();
 	}
 	pp_log_event("game_info", "system=%s state=read games=%u ms=%llu", sys, t->n, (unsigned long long)(pp_now_ms() - t0));

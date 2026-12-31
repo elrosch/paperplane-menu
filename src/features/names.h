@@ -7,7 +7,7 @@
  * shows and never changes under the cursor. With a current index that is one read of its table. An index that is
  * missing or older than its gamelist (one from a computer, or an earlier version's) is made again first, in memory, and
  * written to the card only once the list is out. Without a gamelist a system's list costs nothing more, a folder in it
- * one stat. */
+ * one stat; where a media tree has texts (listing.h pp_media_tree), each one stat more. */
 #ifndef PP_NAMES_H
 #define PP_NAMES_H
 
@@ -20,9 +20,10 @@
 struct pp_names_save; /* made indexes still to be written */
 
 /* Worker thread only. The names of l, the listing of the n folders paths (pp_list_dirs), each sys's under games/Roms or
- * a folder in one. What had to be made, to be given to pp_names_save once l is out, or NULL. */
-struct pp_names_save *pp_names_list(const char *games, const struct pp_system *sys, const char *const *paths, int n,
-                                    struct pp_listing *l);
+ * a folder in one; texts: pp_media_tree's, whose gamelists are then in l->gamelist too. What had to be made, to be given to
+ * pp_names_save once l is out, or NULL. */
+struct pp_names_save *pp_names_list(const char *games, const char *texts, const struct pp_system *sys,
+                                    const char *const *paths, int n, struct pp_listing *l);
 void pp_names_save(struct pp_names_save *w);
 
 /* One of the folders listed: its index, or NULL, and where it is below its system's folder ("" for that folder). */

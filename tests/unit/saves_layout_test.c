@@ -250,13 +250,23 @@ void test_state_keep(void)
 void test_options_keep(void)
 {
 	char path[600];
-	const char *line = pp_system_kept_option(sys_named("DC"));
+	const char *line = pp_system_kept_option(sys_named("DC"), "", 640, 480);
 	snprintf(g_dir, sizeof g_dir, "/tmp/pp-unit-saves-%d", (int)getpid());
 	rm_tree();
 	mkdir(g_dir, 0755);
 	CHECK_STR(line, "reicast_per_content_vmus = \"All VMUs\"\n");
 	CHECK(strstr(sys_named("DC")->core_options, line) != NULL); /* a new file has it */
-	CHECK(pp_system_kept_option(sys_named("GBA")) == NULL && pp_system_kept_option(sys_named("PSP")) == NULL);
+	CHECK(!pp_system_kept_option(sys_named("GBA"), "", 640, 480) && !pp_system_kept_option(sys_named("PSP"), "", 640, 480));
+	static const struct { int w, h; const char *shape; } screens[] = {
+		{ 640, 480, "4:3" }, { 720, 540, "4:3" }, { 1024, 768, "4:3" }, { 720, 480, "3:2" }, { 1280, 720, "3:2" }, { 720, 720, "1:1" },
+	};
+	for (size_t i = 0; i < sizeof screens / sizeof screens[0]; i++) {
+		char want[2][40];
+		snprintf(want[0], sizeof want[0], "dsperate_shape = \"%s\"\n", screens[i].shape);
+		snprintf(want[1], sizeof want[1], "arq_nds_shape = \"%s\"\n", screens[i].shape);
+		for (int k = 0; k < 2; k++)
+			CHECK_STR(pp_system_kept_option(sys_named("NDS"), pp_emu_row("NDS", k)->core, screens[i].w, screens[i].h), want[k]);
+	}
 	snprintf(path, sizeof path, "%s/core-options-DC.cfg", g_dir);
 	puts_("core-options-DC.cfg", "reicast_language = \"English\"\nreicast_enable_dsp = \"disabled\"");
 	CHECK_EQ(pp_options_keep(path, line), 1);

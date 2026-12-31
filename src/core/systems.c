@@ -23,6 +23,9 @@ static const char *const ex_scd[]  = { "cue", "chd", "iso", "m3u", NULL };
 static const char *const ex_32x[]  = { "32x", "zip", NULL };
 static const char *const ex_ps[]   = { "cue", "chd", "pbp", "m3u", "img", "mdf", "toc", "cbn", "iso", "exe", NULL };
 static const char *const ex_pce[]  = { "pce", "cue", "ccd", "chd", "toc", "m3u", "zip", NULL };
+static const char *const ex_amiga[] = { "adf", "adz", "dms", "ipf", "fdi", "hdf", "hdz", "lha", "cue", "ccd", "chd", "iso", "mds",
+                                       "nrg", "m3u", "zip", "7z", NULL };
+static const char *const ex_nds[]  = { "nds", "zip", NULL };
 static const char *const ex_arcade[] = { "zip", "7z", PP_EXT_SETS, NULL };
 static const char *const ex_ngp[]  = { "ngp", "zip", NULL };
 static const char *const ex_ngpc[] = { "ngc", "ngpc", "npc", "ngp", "zip", NULL };
@@ -58,6 +61,22 @@ static const char sgb_options[] =
 #define PP_SYS_32X    { "32X",    "sega32x",         "32X",                         "picodrive_libretro.so",          ex_32x,  NULL PP_SYS_NO_FLAGS }
 #define PP_SYS_PS     { "PS",     "psx",             "PS1",                         "pcsx_rearmed_libretro.so",       ex_ps,   NULL, PP_SYS_F_STICK }
 #define PP_SYS_PCE    { "PCE",    "pcengine",        "PC Engine",                   "mednafen_pce_fast_libretro.so",  ex_pce,  NULL PP_SYS_NO_FLAGS }
+/* PUAE's: the picture without its borders, disks changed in Saves and not in Roms, no drive sounds ("100" is how much
+ * is taken off them), and knulli's keys on the buttons a joystick leaves free. */
+#define PP_AMIGA_OPTIONS \
+	"puae_model = \"auto\"\n" \
+	"puae_video_standard = \"PAL auto\"\n" \
+	"puae_crop = \"auto\"\n" \
+	"puae_gfx_colors = \"16bit\"\n" \
+	"puae_floppy_write_redirect = \"enabled\"\n" \
+	"puae_floppy_sound = \"100\"\n" \
+	"puae_mapper_x = \"RETROK_LALT\"\n" \
+	"puae_mapper_y = \"RETROK_SPACE\"\n" \
+	"puae_mapper_l = \"RETROK_ESCAPE\"\n" \
+	"puae_mapper_r = \"RETROK_F1\"\n" \
+	"puae_mapper_start = \"RETROK_RETURN\"\n"
+#define PP_SYS_AMIGA  { "AMIGA",  "amiga",           "Amiga",                       "puae2021_libretro.so",           ex_amiga, PP_AMIGA_OPTIONS, PP_SYS_F_SLOW_START | PP_SYS_F_STICK | PP_SYS_F_NO_CHEEVOS }
+#define PP_SYS_NDS    { "NDS",    "nds",             "Nintendo DS",                 "dsperate_libretro.so",           ex_nds,  "dsperate_layout = \"large-small\"\n", PP_SYS_F_SLOW_START | PP_SYS_F_STICK }
 /* Arcade and Neo Geo: one core, which takes each game's zip whole. RetroAchievements' Hardcore mode is refused while the
  * core may load patched sets, its default (the option: src/burner/libretro/retro_common.cpp at the pin). */
 #define PP_FBNEO_OPTIONS "fbneo-allow-patched-romsets = \"disabled\"\n"
@@ -177,6 +196,8 @@ const char *pp_system_dir(const struct pp_system *sys)
 	return NULL;
 }
 
+const char *pp_system_bios_folder(const struct pp_system *sys) { return strcmp(sys->key, "AMIGA") ? NULL : sys->folder; }
+
 /* PSP's saves (systems.h): PPSSPP's memory stick is the save folder RetroArch gives the core (libretro/libretro.cpp at
  * the pin), and standalone PPSSPP's --memstick is GAMES/Saves too (run-ppsspp.sh), so both keep PSP/SAVEDATA,
  * PSP/PPSSPP_STATE and PSP/SYSTEM in GAMES/Saves/PSP. A save folder of Saves/PSP would make that Saves/PSP/PSP. */
@@ -185,8 +206,14 @@ int pp_system_saves_at_root(const struct pp_system *sys)
 	return !strcmp(sys->key, "PSP");
 }
 
-/* A line this system's options file keeps (systems.h): Dreamcast's cards per game. */
-const char *pp_system_kept_option(const struct pp_system *sys)
+/* A line a core's options file keeps (systems.h). */
+const char *pp_system_kept_option(const struct pp_system *sys, const char *core, int w, int h)
 {
-	return (sys->flags & PP_SYS_F_GAME_CARDS) ? PP_DC_CARDS : NULL;
+	static const char *const shape[2][3] = {
+		{ "dsperate_shape = \"1:1\"\n", "dsperate_shape = \"4:3\"\n", "dsperate_shape = \"3:2\"\n" },
+		{ "arq_nds_shape = \"1:1\"\n", "arq_nds_shape = \"4:3\"\n", "arq_nds_shape = \"3:2\"\n" },
+	};
+	if (sys->flags & PP_SYS_F_GAME_CARDS) return PP_DC_CARDS;
+	if (strcmp(sys->key, "NDS")) return NULL;
+	return shape[!!strcmp(core, sys->core)][w * 6 < h * 7 ? 0 : w * 12 < h * 17 ? 1 : 2];
 }

@@ -475,6 +475,8 @@ Notes on the keys:
 | `PS` | PS1 | `psx` |
 | `PSP` | PSP | `psp` |
 | `PCE` | PC Engine | `pcengine` |
+| `AMIGA` | Amiga | `amiga` |
+| `NDS` | Nintendo DS | `nds` |
 | `ARCADE` | Arcade | `arcade` |
 | `NEOGEO` | Neo Geo | `neogeo` |
 | `NGP` | Neo Geo Pocket | `ngp` |
@@ -710,7 +712,7 @@ home.count.pos = 0.06 0.24
 
 A face (`fonts/ChangaOne-Italic.ttf`), a background for every system found by its ES-DE name, an icon for every
 system, the Shelf with one tinted cartridge frame for all systems, and moved text on the systems page and the Shelf.
-Its folder holds `art/bg/<ES-DE name>.png` for all 25 systems, `art/bg/plain.png`,
+Its folder holds `art/bg/<ES-DE name>.png` for every system, `art/bg/plain.png`,
 `art/icons/<system key in lower case>.png`, `art/frames/cart.png`, the font, `OFL-ChangaOne.txt`, `LICENSE.txt` and
 `README.txt`.
 
@@ -784,6 +786,8 @@ icon.DC = art/icons/dc.png
 icon.PS = art/icons/ps.png
 icon.PSP = art/icons/psp.png
 icon.PCE = art/icons/pce.png
+icon.AMIGA = art/icons/amiga.png
+icon.NDS = art/icons/nds.png
 icon.ARCADE = art/icons/arcade.png
 icon.NEOGEO = art/icons/neogeo.png
 icon.NGP = art/icons/ngp.png

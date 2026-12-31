@@ -188,7 +188,8 @@ int pp_rk3326_volume_set(int level)
 	if (level < 0) level = 0;
 	if (level > 20) level = 20;
 	__atomic_store_n(&g_volume_level, level, __ATOMIC_RELAXED);
-	long raw = PP_VOLUME_RAW(level);
+	static const unsigned char levels[21] = PP_VOLUME_RAW;
+	long raw = levels[level];
 	int fd = ctl_open();
 	if (fd < 0) return -1;
 	int rc = ctl_find(fd, PP_AUDIO_VOLUME_CTL, &info);

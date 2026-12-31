@@ -23,7 +23,8 @@
 #define PATH_CAP 1400
 #define NAME_CAP 300
 #define SAVE_MAX 524288
-#define FILE_MAX (SAVE_MAX + 16384) /* a compressed one can be a little longer than what is in it */
+#define NDS_MAX (64 << 20)
+#define ROOM 16384 /* a compressed one can be a little longer than what is in it */
 #define FOUND_MAX 32
 #define TMP_NAME ".pp-tmp-save" /* Syncthing leaves .pp-tmp-* out */
 
@@ -149,6 +150,20 @@ static const char *check_ngp(struct file *f)
 	return blocks && at == f->n ? NULL : "blocks";
 }
 
+/* The chip's bytes alone, or with DeSmuME's footer behind them, which DraStic writes too. Both cores fit a length that is
+ * no chip's; no$gba packs its own. */
+static const char *check_nds(struct file *f)
+{
+	const size_t footer = 122;
+	if (!f->packed && f->n > footer && !memcmp(f->b + f->n - 16, "|-DESMUME SAVE-|", 16)) {
+		f->n -= footer;
+		f->size = f->n;
+		f->changed = 1;
+	}
+	if (f->size < 512) return "size";
+	return !f->packed && !memcmp(f->b, "NocashGba", 9) ? "compressed" : NULL;
+}
+
 #define GB_SIZES { 512, 2048, 8192, 32768, 65536, 131072 }
 #define PICO { "PicoDrive", "picodrive" }
 #define GPGX { "Genesis Plus GX", "genesis_plus_gx" }
@@ -176,7 +191,15 @@ static const struct rule g_rules[] = {
 	{ " WS WSC ", { 128, 1024, 2048, 8192, 32768, 131072, 262144, 524288 }, NULL, 0, { { "Beetle WonderSwan", "mednafen_wswan" } } },
 	{ " LYNX ", { 128, 256, 512, 1024, 2048 }, NULL, 0, { { "Handy", "handy" } } },
 	{ " PKM ", { 8192 }, NULL, 0, { { "PokeMini", "pokemini" } } },
+	/* The CD32's and the CDTV's own memory. What a game writes to a disk has no name to find it by. */
+	{ " AMIGA ", { 1024, 32768 }, NULL, 0, { { "PUAE 2021", "puae2021" }, { "PUAE", "puae" } } },
+	{ " NDS ", { 0 }, check_nds, 0,
+	  { { "DSperate", "dsperate" }, { "arqNDS", "arq_nds" }, { "melonDS", "melonds" }, { "melonDS DS", "melondsds" }, { "DeSmuME", "desmume" },
+	    { "DeSmuME 2015", "desmume2015" } } },
 };
+
+/* The longest save. */
+static size_t most(const struct rule *r) { return r->check == check_nds ? NDS_MAX : SAVE_MAX; }
 
 static const struct rule *rule_of(const struct pp_system *sys)
 {
@@ -208,7 +231,7 @@ struct look {
 	int stem;
 	const char *end;        /* our core's own file instead of a .srm (save_note.h), or NULL */
 	char name[NAME_CAP];    /* what the save is called here */
-	char want[2][NAME_CAP]; /* what RetroArch calls it on the other systems */
+	char want[3][NAME_CAP]; /* what it is called on the other systems */
 	int wants, shared;
 	struct found f[FOUND_MAX];
 	int n;
@@ -332,6 +355,7 @@ static void by_tag(struct look *l, const struct pp_system *sys, const char *top,
 {
 	static const struct { const char *key, *tag[2]; } g_tags[] = {
 		{ "GBA", { "GBA", "MGBA" } }, { "NES", { "FC", "FDS" } }, { "SNES", { "SFC", "SUPA" } }, { "N64", { NULL } }, { "WS", { NULL } }, { "WSC", { NULL } },
+		{ "AMIGA", { NULL } }, { "NDS", { NULL } },
 	};
 	const char *key[2] = { sys->key, NULL }, *const *tag = key;
 	char dir[PATH_CAP], own[PP_FOLDER_NAME];
@@ -363,12 +387,39 @@ static void muos(struct look *l, const char *card, const char *top)
 		const char *id = l->rule->core[i].id;
 		if (id && !l->end && snprintf(dir, sizeof dir, "%s/MUOS/pickles/sram/%s/%.*s", card, id, (int)(l->file - top - 1), top) < (int)sizeof dir)
 			add(l, dir, l->want[0], NULL, 0, "muos");
-		if (id && (l->end || l->shared) && snprintf(dir, sizeof dir, "%s/MUOS/pickles/sram/%s", card, id) < (int)sizeof dir)
+		if (id && (l->end || l->wants > 1) && snprintf(dir, sizeof dir, "%s/MUOS/pickles/sram/%s", card, id) < (int)sizeof dir)
 			in_folder(l, dir, "muos");
 		if (snprintf(dir, sizeof dir, "%s/MUOS/save/file/%s", card, l->rule->core[i].name) < (int)sizeof dir)
 			in_folder(l, dir, "muos_retroarch");
 		by_core(l, before, i);
 	}
+}
+
+/* DraStic and DSperate, which are no cores: muOS's, knulli's, and ROCKNIX's and dArkOS's folder beside the games; and ours,
+ * where a save copied by hand has another end. */
+static void nds(struct look *l, const struct pp_system *sys, const char *card, const char *top, size_t n)
+{
+	static const char *const saves[] = { "", "/advanced_drastic/saves", "/drastic/saves", "/dsperate" };
+	static const char *const muos[] = { "drastic", "drastic-legacy" };
+	char dir[PATH_CAP];
+	for (size_t i = 0; i < sizeof saves / sizeof saves[0]; i++)
+		if (snprintf(dir, sizeof dir, "%s/Saves/%s%s", l->root, sys->folder, saves[i]) < (int)sizeof dir) in_folder(l, dir, "saves");
+	for (size_t i = 0; i < sizeof muos / sizeof muos[0]; i++)
+		if (snprintf(dir, sizeof dir, "%s/MUOS/save/%s/backup", card, muos[i]) < (int)sizeof dir) in_folder(l, dir, "muos");
+	if (snprintf(dir, sizeof dir, "%.*s/backup", (int)(top + n - l->rom), l->rom) < (int)sizeof dir) in_folder(l, dir, "backup");
+}
+
+/* A playlist's disks: only the playlist is in the list, but one of them may have been played by itself. */
+static void of_disks(struct look *l, const char *saves)
+{
+	size_t len;
+	char name[NAME_CAP], *const text = pp_playlist_names(l->rom, &len);
+	const char *file;
+	for (size_t at = 0; at < len; at += strlen(text + at) + 1) {
+		const int stem = pp_rom_stem(text + at, &file);
+		if (snprintf(name, sizeof name, "%.*s%s", stem, file, l->end ? l->end : ".srm") < (int)sizeof name) add(l, saves, name, NULL, 0, "disk");
+	}
+	free(text);
 }
 
 static int newer_first(const void *a, const void *b)
@@ -405,11 +456,12 @@ static const char *check(const struct rule *r, struct file *f)
 	f->size = f->n;
 	f->packed = f->n >= 20 && !memcmp(f->b, rzip, sizeof rzip);
 	if (f->packed) f->size = le32(f->b + 12) | (unsigned long long)le32(f->b + 16) << 32;
-	if (!f->size || f->size > SAVE_MAX) return "size";
+	if (!f->size || f->size > most(r) + ROOM) return "size";
 	for (size_t i = 0; i < sizeof r->sizes / sizeof r->sizes[0] && r->sizes[i]; i++) ok |= f->size == r->sizes[i];
 	if (!ok) return "size";
 	if (!f->packed && blank(f->b, f->n)) return "blank";
 	const char *why = r->check ? r->check(f) : NULL;
+	if (!why && f->size > most(r)) why = "size";
 	return why ? why : !f->packed && blank(f->b, f->n) ? "blank" : NULL;
 }
 
@@ -500,6 +552,10 @@ static int names(struct look *l, const struct pp_system *sys)
 	}
 	if (n >= (int)sizeof l->name) return -1;
 	memcpy(l->want[l->wants++], l->name, sizeof l->name);
+	if (!strcmp(sys->key, "NDS")) {
+		snprintf(l->want[l->wants++], NAME_CAP, "%.*s.sav", l->stem, l->file);
+		snprintf(l->want[l->wants++], NAME_CAP, "%.*s.dsv", l->stem, l->file);
+	}
 	if (strcmp(sys->key, "SEGACD")) return 0;
 	snprintf(l->want[l->wants++], NAME_CAP, "%.*s.brm", l->stem, l->file);
 	l->shared = SHARED;
@@ -510,11 +566,15 @@ static void look(struct look *l, const struct pp_system *sys, const char *top, s
 {
 	char saves[PATH_CAP];
 	const char *card = pp_gc_root();
+	if (!card) card = l->root;
 	beside(l);
 	by_tag(l, sys, top, n, rest);
-	muos(l, card ? card : l->root, top);
-	if (!l->shared) return;
+	muos(l, card, top);
+	if (!pp_folder_ours(sys, top, n) && snprintf(saves, sizeof saves, "%s/Saves/%.*s", l->root, (int)n, top) < (int)sizeof saves)
+		in_folder(l, saves, "saves"); /* knulli's, by the folder the game is in */
+	if (!strcmp(sys->key, "NDS")) nds(l, sys, card, top, n);
 	pp_saves_path(l->root, sys, l->rom, saves, sizeof saves); /* knulli's Saves have our names */
+	of_disks(l, saves);
 	for (int i = 0; i < SHARED; i++) add(l, saves, g_shared[i], NULL, i + 1, "saves");
 }
 
@@ -554,13 +614,13 @@ enum pp_fetch pp_save_fetch(const char *root, const struct pp_system *sys, const
 	enum pp_fetch r = PP_FETCH_OK;
 	int left = 0, clock = 0;
 	size_t read = 0;
-	f.b = malloc(FILE_MAX);
+	f.b = malloc(most(rule) + ROOM);
 	for (int i = 0; f.b && i < l.n; i++) {
 		const struct found *c = &l.f[i];
 		const char *no;
 		if (c->shared && (regions & (regions - 1))) {
 			no = "region"; /* whose game it is can't be told */
-		} else if (!(no = read_whole(c->path, f.b, FILE_MAX, &f.n))) {
+		} else if (!(no = read_whole(c->path, f.b, most(rule) + ROOM, &f.n))) {
 			if (!i) read = f.n;
 			f.picodrive = c->picodrive;
 			const size_t was = f.n;

@@ -1740,12 +1740,15 @@ static void check_light_sound_cpu(void)
 
 static void check_volume_table(void)
 {
-	/* 0 mute, 1..20 = 11 + level (-28.5..0 dB in 1.5 dB steps on Line Out). */
-	static const int raw[21] = { 0, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31 };
-	for (int l = 0; l <= 20; l++) CHECK(pp_h700_lineout_raw(l) == raw[l]);
-	CHECK(pp_h700_lineout_raw(-1) == 0 && pp_h700_lineout_raw(21) == 31);
-	/* dB: raw 2..31 = -43.5 + 1.5 (raw - 2) (sun4i-codec.c:1086-1089). */
-	CHECK(-4350 + 150 * (pp_h700_lineout_raw(1) - 2) == -2850 && -4350 + 150 * (pp_h700_lineout_raw(20) - 2) == 0);
+	/* In 0.01 dB: Line Out's raw 2..31 = -43.5 + 1.5 (raw - 2), the DAC's 0..63 = -73.08 + 1.16 raw (sun4i-codec.c). */
+	static const int want[21] = { 0, -5400, -4800, -4200, -3750, -3300, -2850, -2550, -2250, -1950, -1650, -1350,
+	                              -1200, -1050, -900, -750, -600, -450, -300, -150, 0 };
+	CHECK(pp_h700_lineout_raw(0) == 0 && pp_h700_lineout_raw(-1) == 0 && pp_h700_lineout_raw(21) == 31);
+	for (int l = 1; l <= 20; l++) {
+		int db = -4350 + 150 * (pp_h700_lineout_raw(l) - 2) - 7308 + 116 * pp_h700_dac_raw(l);
+		CHECK(pp_h700_lineout_raw(l) >= 2 && abs(db - want[l]) <= 20);
+	}
+	CHECK(pp_h700_dac_raw(-1) == 63 && pp_h700_dac_raw(0) == 63 && pp_h700_dac_raw(21) == 63);
 }
 
 /* Test mode off: the controls logged once before any write, the four written (Line Out's switch,
@@ -1779,11 +1782,13 @@ static void check_sound(void)
 	CHECK(g_ctls[CTL_LINE_VOL].writes == 0); /* the level waits for the worker's pp_volume_set */
 	CHECK(pp_volume_set(15) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 26 && g_ctls[CTL_LINE_VOL].writes == 1);
 	CHECK(pp_volume_set(0) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 0);
-	CHECK(pp_volume_set(25) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 31);
+	CHECK(pp_volume_set(1) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 2 && g_ctls[CTL_DAC_VOL].value[0] == 54);
+	CHECK(pp_volume_set(25) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 31
+	      && g_ctls[CTL_DAC_VOL].value[0] == 63);
 	CHECK(!has("volume_set")); /* test mode off: written, not logged */
 	CHECK(pp_audio_setup() == 0 && count("audio_control name=") == 8); /* after a wake: logged once only */
 	CHECK(count("audio_setup line_out_switch_rc=0 dac_volume_rc=0 dac_switch_rc=0\n") == 2 && g_ctls[CTL_DAC_SW].writes == 2);
-	CHECK(!strcmp(g_ctl_order, "31652223165")); /* three levels between the two set-ups */
+	CHECK(!strcmp(g_ctl_order, "3165212121213165")); /* four levels between the two set-ups */
 	CHECK(count("speaker_switch on=1 why=start rc=0 ms=") == 2 && g_ctls[CTL_SPK].writes == 2);
 	CHECK(g_ctls[CTL_JACK].writes + g_ctls[CTL_DAC_REV].writes + g_ctls[CTL_ROUTE].writes == 0);
 	CHECK(g_ctl_writes == g_ctls[CTL_LINE_SW].writes + g_ctls[CTL_DAC_VOL].writes + g_ctls[CTL_LINE_VOL].writes
@@ -1817,7 +1822,15 @@ static void sound_missing(void)
 	CHECK(pp_audio_setup() == 0);
 	CHECK(count("audio_control name=") == 7);
 	CHECK(has("audio_setup line_out_switch_rc=-2 dac_volume_rc=0 dac_switch_rc=0\n"));
-	CHECK(pp_volume_set(10) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 21);
+	CHECK(pp_volume_set(10) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 20);
+}
+
+/* A wake at a low level: the set-up never turns the DAC up. */
+static void sound_wake_quiet(void)
+{
+	CHECK(pp_audio_setup() == 0 && g_ctls[CTL_DAC_VOL].value[0] == 63);
+	CHECK(pp_volume_set(1) == 0 && pp_audio_setup() == 0);
+	CHECK(g_ctls[CTL_DAC_VOL].value[0] == 54 && g_ctls[CTL_LINE_VOL].value[0] == 2);
 }
 
 static void sound_missing_dac_switch(void)
@@ -1826,7 +1839,7 @@ static void sound_missing_dac_switch(void)
 	CHECK(pp_audio_setup() == 0);
 	CHECK(count("audio_control name=") == 7);
 	CHECK(has("audio_setup line_out_switch_rc=0 dac_volume_rc=0 dac_switch_rc=-2\n") && g_ctls[CTL_DAC_SW].writes == 0);
-	CHECK(pp_volume_set(10) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 21);
+	CHECK(pp_volume_set(10) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 20);
 }
 
 static void sound_unexpected(void)
@@ -1838,7 +1851,7 @@ static void sound_unexpected(void)
 	CHECK(has("audio_setup line_out_switch_rc=0 dac_volume_rc=-33 dac_switch_rc=-33\n"));
 	CHECK(g_ctls[CTL_DAC_VOL].writes == 0 && g_ctls[CTL_DAC_SW].writes == 0);
 	CHECK(pp_volume_set(10) == 0 && g_ctls[CTL_LINE_VOL].writes == 0);
-	CHECK(has("volume_set level=10 raw=21 rc=-33\n")); /* a failed write is logged, test mode or not */
+	CHECK(has("volume_set level=10 raw=20 rc=-33 dac=63 dac_rc=-33\n")); /* a failed write is logged, test mode or not */
 }
 
 static void sound_none(void)
@@ -1847,7 +1860,7 @@ static void sound_none(void)
 	CHECK(pp_audio_setup() == 0);
 	CHECK(has("audio_controls error=No such file or directory\n"));
 	CHECK(has("audio_setup line_out_switch_rc=-19 dac_volume_rc=-19 dac_switch_rc=-19\nspeaker_switch on=1 why=start rc=-19 ms="));
-	CHECK(pp_volume_set(10) == 0 && has("volume_set level=10 raw=21 rc=-2\n"));
+	CHECK(pp_volume_set(10) == 0 && has("volume_set level=10 raw=20 rc=-2 dac=63 dac_rc=-2\n"));
 	/* A change with no mixer: the speaker's own open fails, logged, and the menu goes on. */
 	struct pp_key_event ev[4];
 	g_jack_state = 1;
@@ -1879,7 +1892,7 @@ static void sound_hwtest(void)
 		pthread_mutex_unlock(&g_ev_lock);
 		CHECK(a && before == 8 && w && w > a);
 	}
-	CHECK(pp_volume_set(15) == 0 && has("volume_set level=15 raw=26 rc=0\n"));
+	CHECK(pp_volume_set(15) == 0 && has("volume_set level=15 raw=26 rc=0 dac=63 dac_rc=0\n"));
 	CHECK(wait_for("tone why=first level=15 "));
 	CHECK(wait_for("tone_pcm why=first level=15 "));
 	CHECK(g_pcm_opens == 1 && g_pcm_prepares == 1 && g_pcm_drains == 1 && g_pcm_bad_params == 0);
@@ -1919,7 +1932,7 @@ static void sound_hwtest(void)
 	CHECK(count(" when=after_setup\n") == 8); /* the second log is once a boot */
 	CHECK(pp_volume_set(16) == 0);
 	CHECK(wait_for("tone why=volume level=16 "));
-	CHECK(pp_volume_set(0) == 0 && wait_for("tone why=volume level=0 ") && has("volume_set level=0 raw=0 rc=0\n"));
+	CHECK(pp_volume_set(0) == 0 && wait_for("tone why=volume level=0 ") && has("volume_set level=0 raw=0 rc=0 dac=63 dac_rc=0\n"));
 	CHECK(wait_for("tone_pcm why=volume level=0 "));
 	usleep(100000);
 	CHECK(count("tone why=") == 3 && count("tone_pcm why=") == 3 && g_pcm_opens == 3);
@@ -2126,7 +2139,7 @@ static void speaker_missing(void)
 	g_jack_state = 1;
 	CHECK(feed(&g_node[1], EV_SW, SW_HEADPHONE_INSERT, 1, ev, 4) == 0);
 	CHECK(wait_for("speaker_switch on=0 why=jack rc=-2 ms="));
-	CHECK(pp_volume_set(10) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 21); /* the menu goes on */
+	CHECK(pp_volume_set(10) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 20); /* the menu goes on */
 	CHECK(g_ctls[CTL_SPK].writes == 0);
 }
 
@@ -2284,7 +2297,7 @@ static void testlog_off_sound(void)
 	CHECK(g_ctl_infos == 5 && g_ctl_reads == 0 && g_card_infos == 0);
 	CHECK(pp_volume_set(15) == 0 && g_ctls[CTL_LINE_VOL].value[0] == 26);
 	CHECK(pp_audio_setup() == 0 && g_ctl_infos == 5); /* a wake: nothing asked again */
-	CHECK(!strcmp(g_ctl_order, "316523165"));
+	CHECK(!strcmp(g_ctl_order, "3165213165"));
 	CHECK(!has("audio_control") && !has("audio_setup") && !has("speaker_switch") && !has("volume_set"));
 	struct pp_key_event ev[4];
 	g_jack_state = 1;
@@ -2336,6 +2349,7 @@ static void check_sound_children(void)
 	CHECK(child(speaker_not_a_switch));
 	CHECK(child(sound_missing));
 	CHECK(child(sound_missing_dac_switch));
+	CHECK(child(sound_wake_quiet));
 	CHECK(child(sound_unexpected));
 	CHECK(child(sound_none));
 	CHECK(child(sound_hwtest));

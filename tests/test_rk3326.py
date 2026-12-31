@@ -304,6 +304,18 @@ class TestEarlyHandover(tm.Base):
         self.assertNotEqual(frames["menu"], {0})
 
 
+class TestScreenSizes(unittest.TestCase):
+    def test_every_size_has_its_theme_packs_and_its_previews(self):
+        """The one frontend serves every RK3326 device: a size in only one of the two lists is a screen without its
+        themes, or a first start without their previews."""
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import build_previews
+        import build_theme
+        sizes = ["720x540", "640x480", "720x720", "1024x768"]
+        self.assertEqual([f"{w}x{h}" for w, h in build_theme.SIZES["rk3326"]], sizes)
+        self.assertEqual(build_previews.SCREENS["rk3326"], {None: sizes})
+
+
 class TestCorePins(unittest.TestCase):
     """The packer checks the RK3326's cores against their pins, as the H700's: a changed core, or one without a pin, is
     refused and nothing is written. The pins are PaperPlane's locks (its locks/packages/libretro/pins.json, the cores'

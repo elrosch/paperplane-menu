@@ -114,7 +114,7 @@ class TestPortsList(Ports):
         self.assertEqual(read(os.path.join(self.run_dir, "ran")), "alpha\n")
         self.assertIn("port_launch script=%s/Alpha Game.sh" % self.ports, r.stdout)
         self.assertNotIn("game_launch", r.stdout)
-        self.assertRegex(r.stdout, r"roms_read folders=\d+ systems=1[0-9a-f]{7} there=")
+        self.assertRegex(r.stdout, r"roms_read folders=\d+ systems=4[0-9a-f]{7} there=")
 
     def test_y_on_a_port_does_nothing(self):
         """A port has no state to start without: Y in the Ports list starts nothing (its footer has no Y)."""
@@ -129,7 +129,7 @@ class TestPortsList(Ports):
         r = self.go("wait\nwaitall\nquit\n")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("systems_ready count=0", r.stdout)
-        self.assertRegex(r.stdout, r"roms_read folders=\d+ systems=[0-9a-f]{1,7} there=1[0-9a-f]{7} ")
+        self.assertRegex(r.stdout, r"roms_read folders=\d+ systems=[0-9a-f]{1,7} there=4[0-9a-f]{7} ")
 
 
 class TestPortsArtBook(Ports):
@@ -600,7 +600,7 @@ class TestSettingsRows(Ports, WifiBase):
                "tab-apps", "files", "xfer", "portmaster", "ra-menu", "ra-reset", "input-test",
                "page-power", "screen-off", "sleep-after", "auto-off", "power-button",
                "page-time", "clock", "time-zone", "time-auto", "language",
-               "page-emulators", "emulator-gba", "emulator-snes"]
+               "page-emulators", "emulator-gba", "emulator-snes", "emulator-n64", "emulator-amiga", "emulator-nds"]
 
     def rows(self, extra=None, rtc1=True):
         if rtc1:  # Power off delay's wake alarm (sleep_h700.c pp_autopoweroff_available)

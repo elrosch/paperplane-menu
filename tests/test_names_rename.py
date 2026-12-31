@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from systems_list import chip_systems, system_ext, system_folders  # noqa: E402
 
 FOLDERS, EXT = system_folders(), system_ext()
-KEYS = chip_systems("h700")
+KEYS = [k for k in chip_systems("h700") if k not in ("AMIGA", "NDS")]  # what 0.1.0 had
 MOVED = [k for k in KEYS if k.lower() != FOLDERS[k]]
 SOURCES = ["tests/names_rename_check.c"] + ["src/features/%s.c" % n for n in (
     "names_rename", "gamescard", "port_mounts", "resume", "saves_layout", "save_note", "psp_disc")] + [
@@ -347,6 +347,20 @@ class TestRename(Card):
         self.assertEqual(self.names("Bios"), ["GB", "bios_CD_J.bin", "bios_CD_U.bin", "dc", "dc_boot.bin", "fbneo", "neogeo.zip",
                                               "scph5501.bin", "syscard3.pce"])
         self.assertEqual(self.go("due").stdout, "0\n")
+
+    def test_the_amigas_folder_in_bios_stays(self):
+        """Its files are in Bios/amiga, or in Bios itself while that folder has none."""
+        def folder():
+            return dict(line.split("\t") for line in self.go("bios").stdout.splitlines() if line.count("\t") == 1)["AMIGA"]
+        self.put("Bios/kick34005.A500", "in Bios")
+        os.makedirs(self.path("Bios", "amiga"))
+        self.assertEqual(folder(), self.path("Bios"))
+        self.put("Bios/amiga/kick34005.A500", "kick")
+        self.assertEqual(self.go("due").stdout, "0\n")
+        self.go("run")
+        self.assertEqual(folder(), self.path("Bios", "amiga"))
+        self.assertEqual(read(self.path("Bios", "amiga", "kick34005.A500")), "kick")
+        self.assertEqual(read(self.path("Bios", "kick34005.A500")), "in Bios")
 
     def test_the_power_goes_while_bios_files_move(self):
         cut, after = 0, None

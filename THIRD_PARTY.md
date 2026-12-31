@@ -105,6 +105,12 @@ stay on that user's card. None of them is part of PaperPlane, its images or its 
 | Stella | GPL-2.0-or-later | https://github.com/stella-emu/stella |
 | Handy | Zlib; its Blip_Buffer LGPL-2.1-or-later | https://github.com/libretro/libretro-handy |
 | ParaLLEl N64 | GPL-2.0; Angrylion RDP: No licence stated | https://github.com/libretro/parallel-n64 |
+| Mupen64Plus-Next | GPL-2.0-or-later; GLideN64 GPL-2.0; parts LGPL-3.0 (gles2n64) | https://github.com/libretro/mupen64plus-libretro-nx |
+| PUAE 2021 | GPL-2.0 | https://github.com/libretro/libretro-uae |
+| Files inside PUAE 2021, for .lha games: WHDLoad; Amiga Workbench programs and libraries; the AROS ROM | WHDLoad's licence, non-commercial; the Workbench files: No licence stated, copyright Commodore-Amiga and Amiga International; AROS Public License | https://github.com/libretro/libretro-uae, https://whdload.de |
+| arqM68K, with its Arqulators submodule | GPL-2.0-or-later | https://github.com/Arqulation/arqM68K |
+| DSperate, with its libretro core dsperate-lr | GPL-3.0-or-later; FreeBIOS BSD-2-Clause, FAAD2 GPL-2.0-or-later, and others listed in its source | https://github.com/thwonp/dsperate-lr |
+| arqNDS, with its Arqulators submodule | GPL-2.0-or-later | https://github.com/Arqulation/arqNDS |
 | Flycast VL | GPL-2.0 | https://github.com/libretro/flycast |
 | PPSSPP (master at ad7d2994573f) | GPL-2.0-or-later; with its libkirk (GPL-3.0-or-later), xBRZ (GPL) and aemu_postoffice (GPL-3.0-or-later) the core as built is GPL-3.0-or-later; PSPSDK parts BSD-3-Clause | https://github.com/hrydgard/ppsspp |
 | Code built into PPSSPP: its copy of FFmpeg 3.0.2's parts (`ext/ffmpeg`: decoders, demuxers and frame-dump encoders, without FFmpeg's GPL parts) | LGPL-2.1-or-later | https://github.com/hrydgard/ppsspp |

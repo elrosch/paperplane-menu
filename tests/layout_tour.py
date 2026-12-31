@@ -78,7 +78,7 @@ R36S_SCENES = {"boot", "no-card", "games-card-no-games", "games-card-question", 
                "artbook-few", "artbook-test-mark", "artbook-refused", "pixel", "pixel-move", "pixel-settings", "pixel-few",
                "pixel-test-mark", "input-test", "switcher", "switcher-4x3", "switcher-long",
                "switcher-empty", "switcher-themes", "switcher-resume", "switcher-off", "switcher-game-list",
-               "switcher-slide", "switcher-zoom", "switcher-fade", "switcher-box", "switcher-game", "hotkeys", "save-copy-full"}
+               "switcher-slide", "switcher-zoom", "switcher-fade", "switcher-box", "switcher-game", "search", "search-button", "hotkeys", "save-copy-full"}
 
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from stage_packages import CORE_LIBRARY_NAME  # noqa: E402
@@ -674,7 +674,7 @@ def _shelf_eject(c):
     c.env["PP_EJECT_FREEZE"] = "0.4"
     c.env["FAKE_RA_SLEEP"] = "0.2"
     c.auto += ["back"]
-    return (shelf_open(c, "GBA") + "press RIGHT\nwaitshelf\npress A\nwaitlog menu_back\nsnap eject\npress X\nwaitshelf\n"
+    return (shelf_open(c, "GBA") + "press RIGHT\nwaitshelf\npress A\nwaitlog menu_back\nsnap eject\npress SELECT\nwaitshelf\n"
             "snap rest-after-key\nquit\n")
 
 
@@ -782,7 +782,7 @@ def _cart_flip_eject(c):
     c.env["PP_EJECT_FREEZE"] = "0.4"
     c.env["FAKE_RA_SLEEP"] = "0.2"
     c.auto += ["back"]
-    return (THEME_OPEN + cart_open(c, "GBA") + "press RIGHT\nwaitshelf\npress A\nwaitlog menu_back\nsnap eject\npress X\nwaitshelf\n"
+    return (THEME_OPEN + cart_open(c, "GBA") + "press RIGHT\nwaitshelf\npress A\nwaitlog menu_back\nsnap eject\npress SELECT\nwaitshelf\n"
             "snap rest-after-key\nquit\n")
 
 
@@ -910,7 +910,7 @@ def _cart_cabinet_shelf(c):
 
 # The opening zoom can land with the next move's pictures not made, and that move is then drawn more coarsely: a key that
 # does nothing has the list drawn at rest, which makes them.
-MOVE_READY = "press X\nsleep 1\nwaitshelf\n"
+MOVE_READY = "press SELECT\nsleep 1\nwaitshelf\n"
 
 
 def cabinet_turn_scene(freeze):
@@ -929,10 +929,10 @@ for _f in ("0.05", "0.2"):
 
 @scene("cart-new-carts")
 def _cart_new_carts(c):
-    """Neo Geo, Atari 2600 and Atari Lynx in Flip: their covers, their sides."""
+    """Amiga, Nintendo DS, Neo Geo, Atari 2600 and Atari Lynx in Flip: their covers, their sides."""
     flip_sheet_card(c)
     script, at = THEME_OPEN, None
-    for system in ("NEOGEO", "A2600", "LYNX"):
+    for system in ("AMIGA", "NDS", "NEOGEO", "A2600", "LYNX"):
         script += cart_open(c, system, at) + "press RIGHT\n" * 4 + "waitshelf\nsnap " + system.lower() + "\npress B\nwaittheme\n"
         at = system
     return script + "quit\n"
@@ -1026,7 +1026,7 @@ def _cart_eject(c):
     c.env["PP_EJECT_FREEZE"] = "0.4"
     c.env["FAKE_RA_SLEEP"] = "0.2"
     c.auto += ["back"]
-    return (THEME_OPEN + cart_open(c, "GBA") + "press RIGHT\nwaitshelf\npress A\nwaitlog menu_back\nsnap eject\npress X\nwaitshelf\n"
+    return (THEME_OPEN + cart_open(c, "GBA") + "press RIGHT\nwaitshelf\npress A\nwaitlog menu_back\nsnap eject\npress SELECT\nwaitshelf\n"
             "snap rest-after-key\nquit\n")
 
 
@@ -1622,6 +1622,45 @@ def _switcher(c):
             "snap again\npress F\nsnap f-closed\nquit\n")
 
 
+# The search's keyboard opens on q: "m" is two rows down and six keys right.
+SEARCH_M = "press DOWN\n" * 2 + "press RIGHT\n" * 6 + "press A\n"
+
+
+@scene("search")
+def _search(c):
+    """The game search (src/features/search_screen.h) from the systems page: nothing typed; "m": games of three systems;
+    Start: the games alone, a game without a picture, then one with everything beside it; X: the keyboard again; "mm":
+    nothing found; closed."""
+    preview_card(c)
+    c.games_in("GB", "Mole Mania.gb", "Gauntlet II.gb")
+    c.games_in("NES", "Galaga.nes", "Super Mario Bros. 3.nes", "Metal Gear.nes")
+    return (OPEN + "press X\nwait\nsleep 300\nsnap empty\n" + SEARCH_M + "snap one-letter\npress START\nwaitinfo\nsnap games\n"
+            "press DOWN\nwaitart\nwaitinfo\nsnap games-next\npress X\npress A\nsnap none\npress SELECT\nsnap closed\nquit\n")
+
+
+@scene("search-button")
+def _search_button(c):
+    """Settings > Hotkeys > Search games at Select: its name in the footers; at Off: the footers without the search."""
+    few_systems(c)
+    row = c.settings_row("search_button")
+    return (OPEN + row + "press RIGHT\nsnap select\npress B\nsnap systems-select\npress A\nwait\nsnap list-select\npress B\n" + row +
+            "press RIGHT\nsnap off\npress B\nsnap systems-off\nquit\n")
+
+
+def _search_themed(theme):
+    def fn(c):
+        """The search in a built-in theme, from a game list: "m", and the games with a preview."""
+        preview_card(c)
+        c.settings(f"theme={theme}\n")
+        return (THEME_OPEN + "press A\nwait\nwaittheme\npress X\nwait\nsleep 300\n" + SEARCH_M + "snap one-letter\npress START\nwaitart\n"
+                "waitinfo\nsnap games\nquit\n")
+    return fn
+
+
+for _t in ("art-book-next", "cart", "pixel"):
+    scene("search-" + _t.split("-")[0])(_search_themed(_t))
+
+
 @scene("switcher-4x3")
 def _switcher_4x3(c):
     """A game shown at 4:3 from a frame of another shape (its shown size decides), and one shown smaller than the
@@ -2019,8 +2058,8 @@ def _emulators(c):
     write(os.path.join(c.tmp, "psp", "PPSSPPSDL"), "")
     os.chmod(os.path.join(c.tmp, "psp", "PPSSPPSDL"), 0o755)
     return (OPEN + c.settings_row("emulators") + "snap row\npress A\nsnap page\npress A\nsnap gba\npress DOWN\npress A\nsnap gba-taken\n"
-            "press DOWN\npress A\nsnap snes\npress B\npress DOWN\npress RIGHT\nsnap psp-right\npress A\nsnap psp\npress B\npress B\n"
-            "snap closed\nquit\n")
+            "press DOWN\npress A\nsnap snes\npress B\npress DOWN\npress A\nsnap n64\npress B\npress DOWN\npress RIGHT\nsnap psp-right\n"
+            "press A\nsnap psp\npress B\npress DOWN\npress DOWN\npress A\nsnap nds\npress B\npress B\nsnap closed\nquit\n")
 
 
 @scene("settings-themes")

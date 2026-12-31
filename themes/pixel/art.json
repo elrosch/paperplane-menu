@@ -117,6 +117,14 @@
    "from": "icons-src/pcengine.png",
    "to": "art/icons/pcengine.png"
   },
+  "AMIGA": {
+   "from": "menu:AMIGA",
+   "to": "art/icons/amiga.png"
+  },
+  "NDS": {
+   "from": "icons-src/nds.png",
+   "to": "art/icons/nds.png"
+  },
   "ARCADE": {
    "from": "menu:ARCADE",
    "to": "art/icons/arcade.png"

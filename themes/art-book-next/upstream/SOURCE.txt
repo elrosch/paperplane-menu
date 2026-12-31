@@ -7,7 +7,7 @@ _inc/systems/artwork/psp.png and _inc/systems/logos/psp.svg: from commit d772d07
 (the repository's main branch, 2026-02-07), whose copies of every other file here are the same bytes (git blob
 hashes compared); unchanged. From the same commit, unchanged (git blob hashes checked against GitHub's):
 _inc/systems/artwork/wonderswan.png, supervision.png and _inc/systems/logos/wonderswan.svg, supervision.svg;
-arcade.png, neogeo.png, atari2600.png and atarilynx.png in artwork/, and the .svg of each in logos/.
+arcade.png, neogeo.png, atari2600.png, atarilynx.png, amiga.png and nds.png in artwork/, and the .svg of each in logos/.
 
 Licence: Creative Commons CC BY-NC-SA 2.0 (README.md, "License"), used with the author's permission.
 The fonts in _inc/fonts: SIL Open Font License 1.1 (../OFL-ChangaOne.txt, ../OFL-Mulish.txt).

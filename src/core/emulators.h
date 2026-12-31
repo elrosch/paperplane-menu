@@ -14,12 +14,13 @@ struct pp_emulator {
 	const char *core;   /* its file in the core folder; NULL: standalone PPSSPP (psp_sa.h) */
 	const char *const *exts; /* the core's own list, where it leaves out a type the system's games have; else NULL */
 	unsigned flags;
+	const char *options; /* what its core needs, in an options file of its own (main.c core_options_file); NULL: the system's */
 };
 /* RetroAchievements takes no Hardcore unlocks from the core: its games are always casual, with states. */
 #define PP_EMU_F_CASUAL 1u
 
 /* The systems with a choice, in the order Settings has them: the k-th's key. */
-#define PP_EMU_SYSTEMS 3
+#define PP_EMU_SYSTEMS 6
 const char *pp_emu_system(int k);
 /* A system's i-th emulator, its default first; NULL past the end. */
 const struct pp_emulator *pp_emu_row(const char *system, int i);

@@ -283,9 +283,18 @@ void test_scrape_gamelist(void)
 	static const char *const bad[] = {
 		"<gamelist></gamelist>", "<!DOCTYPE x><gameList></gameList>", "<gameList><game><path>&foo;</path></game></gameList>",
 		"<gameList><game></gameList>", "<gameList></gameList><gameList></gameList>", "x<gameList></gameList>",
-		"<gameList/>", "<gameList><game a=1></game></gameList>",
+		"<gameList/>", "<gameList><game a=1></game></gameList>", "<alternativeEmulator></alternativeEmulator>",
+		"<other></other><gameList></gameList>",
 	};
 	for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) CHECK(gl_parse(&g, bad[i], strlen(bad[i])) < 0);
+	/* ES-DE's element before the root is kept, and nothing in it is a game */
+	static const char es[] = "<?xml version=\"1.0\"?>\n<alternativeEmulator>\n\t<label>X</label><game><path>./no</path></game>\n"
+	                         "</alternativeEmulator>\n<gameList>\n\t<game><path>./A.md</path></game>\n</gameList>\n";
+	CHECK(gl_parse(&g, es, sizeof es - 1) == 0 && g.n == 1 && gl_find(&g, "A.md") == 0);
+	t = gl_out(&g);
+	CHECK_STR(t, es);
+	free(t);
+	gl_free(&g);
 	/* a missing file starts empty, and is written whole */
 	char dir[64], path[300];
 	snprintf(dir, sizeof dir, "/tmp/pp-unit-scrape-%d", (int)getpid());

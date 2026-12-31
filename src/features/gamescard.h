@@ -46,8 +46,8 @@ struct pp_gc_news {
 /* 1 when there is a card in the slot, the last start used one or this boot has mounted one: then pp_gc_start has
  * something to do. Otherwise it costs two access() and one open() of missing files. root: GAMES's mount point. */
 int pp_gc_expected(const char *root);
-/* Finds, checks and mounts the games card, after waiting a moment for one the last start used. 1 when it is in use.
- * One games_card line in the log and in PaperPlane's record. */
+/* Finds, checks and mounts the games card, after waiting a moment for one the last start used, or one that cannot
+ * be read yet. 1 when it is in use. One games_card line in the log and in PaperPlane's record. */
 int pp_gc_start(const char *root, struct pp_gc_news *news);
 /* Notes on GAMES which card was used last, for the next start. Writes only a change. */
 void pp_gc_remember(const char *root);

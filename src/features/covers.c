@@ -836,6 +836,12 @@ int pp_covers_tick(void)
 	return news;
 }
 
+void pp_covers_forget_shown(void)
+{
+	for (int k = 0; k < PP_COVERS_RING; k++)
+		if (atomic_load(&g_ring[k].state) != R_LOADING && g_ring[k].key[0]) ring_free(&g_ring[k]);
+}
+
 void pp_covers_forget(const char *rel)
 {
 	if (strncmp(rel, "Roms/", 5) || !strchr(rel + 5, '/')) return; /* a system's folder or Roms itself: kept */
@@ -844,9 +850,7 @@ void pp_covers_forget(const char *rel)
 	pthread_cond_signal(&g_cond);
 	pthread_mutex_unlock(&g_lock);
 	start_thread();
-	/* What is in memory of that game goes too. */
-	for (int k = 0; k < PP_COVERS_RING; k++)
-		if (atomic_load(&g_ring[k].state) != R_LOADING && g_ring[k].key[0]) ring_free(&g_ring[k]);
+	pp_covers_forget_shown(); /* what is in memory of that game goes too */
 }
 
 /* ---- the thread ---- */
@@ -1191,8 +1195,27 @@ static void enforce_limit(const char *in_use, const char *open_sys)
 	}
 }
 
-/* Files' change below Roms: rel is "<folder>/<path>". The game's .ppc (for a picture in boxart/, .media/, labels/ or
- * screenshots/, its game's), or a folder's, in every size folder. */
+/* game is "<SYS>/<path>": a picture's path in a media folder is made its game's. */
+static void picture_game(char *game)
+{
+	for (char *folder = strchr(game, '/'), *end; folder && (end = strchr(++folder, '/')); folder = end) {
+		*end = 0;
+		const unsigned dir = pp_media_dir_kind(folder);
+		*end = '/';
+		for (const struct pp_media_place *p = pp_media_places; dir && p->folder; p++) {
+			char *name = end + 1;
+			const size_t n = p->dir == dir && p->kind != PM_VIDEO ? pp_media_stem(p, name, NULL) : 0;
+			if (!n) continue;
+			memmove(folder, name, n);
+			name += n + strlen(p->suffix);
+			memmove(folder + n, name, strlen(name) + 1);
+			return;
+		}
+	}
+}
+
+/* Files' change below Roms: rel is "<folder>/<path>". The game's .ppc (for a picture in a media folder, its game's), or a
+ * folder's, in every size folder. */
 static void forget_now(const char *rel)
 {
 	char game[PP_MEDIA_PATH], root[PP_MEDIA_PATH], path[PP_MEDIA_PATH * 2];
@@ -1200,11 +1223,7 @@ static void forget_now(const char *rel)
 	const struct pp_system *of = pp_folder_system(rel, n);
 	if (!of) return;
 	snprintf(game, sizeof game, "%s/%s", of->key, pp_folder_ours(of, rel, n) ? rel + n + (rel[n] == '/') : rel);
-	char *media = strstr(game, "/boxart/");
-	if (!media) media = strstr(game, "/.media/");
-	if (!media) media = strstr(game, "/labels/");
-	if (!media) media = strstr(game, "/screenshots/");
-	if (media) memmove(media, strchr(media + 1, '/'), strlen(strchr(media + 1, '/')) + 1);
+	picture_game(game);
 	cache_root(root, sizeof root);
 	DIR *d = opendir(root);
 	if (!d) return;

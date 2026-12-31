@@ -10,7 +10,8 @@ work is licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0
 only". Videogame system designs are the property of their respective owners.
 
 The background (the dinosaurs, the speech bubble, the speckled page) is PaperPlane's own art (GPL-3.0-or-later).
-The SG-1000 icon and the icon of a system without one are the PaperPlane menu's own (GPL-3.0-or-later).
+The icons of SG-1000, Amiga, Arcade, Neo Geo, Supervision, Atari 2600 and Atari Lynx, and the icon of a system without
+one, are the PaperPlane menu's own (GPL-3.0-or-later).
 
 What is here: the pictures scaled to each screen size and stored in PaperPlane's own formats, one pack per screen
 size (<W>x<H>.pack).

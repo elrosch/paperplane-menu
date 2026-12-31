@@ -139,7 +139,8 @@ static void which_files(void)
 	static const struct { const char *folder, *rom, *counts; } own[] = {
 		{ "NGP", "Game.ngp", "Saves/ngp/Game.ngf" }, { "NGPC", "Game.zip", "Saves/ngpc/Game.ngf" },
 		{ "PKM", "Game.min", "Saves/pokemini/Game.eep" }, { "PKM", "Game.zip", "Saves/pokemini/Game.zip#Inner (Japan).eep" },
-		{ "LYNX", "Game.lnx", "Saves/atarilynx/Game.eeprom" }, { "NEOGEO", "mslug.zip", "Saves/neogeo/fbneo/mslug.memcard" },
+		{ "LYNX", "Game.lnx", "Saves/atarilynx/Game.eeprom" }, { "AMIGA", "Game.adf", "Saves/amiga/Game_save.adf.gz" },
+		{ "AMIGA", "Game.lha", "Saves/amiga/Game.hdsaves" }, { "NDS", "Game.nds", "Saves/nds/Game.srm" }, { "NEOGEO", "mslug.zip", "Saves/neogeo/fbneo/mslug.memcard" },
 		{ "DC", "Disc/Game.m3u", "Saves/dreamcast/Game.A1.bin" }, { "DC", "Disc/Game.m3u", "Saves/dreamcast/Game.D2.bin" },
 		{ "N64", "Game.z64", "Saves/n64/Game.srm" }, { "PS", "Game.chd", "Saves/psx/Game.srm" },
 	};
@@ -148,7 +149,7 @@ static void which_files(void)
 		{ "GBC", "Game.gbc", "Saves/gbc/Game.sync-conflict-20261225-120000-ABCDEFG.srm" },
 		{ "ARCADE", "dkong.zip", "Saves/arcade/fbneo/dkong.nv" }, { "ARCADE", "dkong.zip", "Saves/arcade/fbneo/dkong.hi" },
 		{ "NEOGEO", "mslug.zip", "Saves/neogeo/fbneo/shared.memcard" }, { "PS", "Game.chd", "Saves/psx/pcsx-card2.mcd" },
-		{ "PICO8", "Game.p8", "Saves/pico8/cdata/game.p8d.txt" }, { "PKM", "Game.zip", "Saves/pokemini/Game 2.zip#Inner.eep" },
+		{ "NDS", "Game.nds", "Saves/nds/Game.srm.new" }, { "PICO8", "Game.p8", "Saves/pico8/cdata/game.p8d.txt" }, { "PKM", "Game.zip", "Saves/pokemini/Game 2.zip#Inner.eep" },
 		{ "DC", "Game.chd", "Saves/dreamcast/Other.A1.bin" },
 	};
 	for (size_t i = 0; i < sizeof own / sizeof own[0]; i++) {

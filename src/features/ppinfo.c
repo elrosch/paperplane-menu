@@ -235,6 +235,7 @@ struct mk {
 	int year;
 	char *text;         /* the synopsis, then the name */
 	size_t text_len, name_len;
+	int more;           /* the tree's file has given what it has for this game */
 };
 
 static int mk_cmp(const void *x, const void *y)
@@ -244,24 +245,59 @@ static int mk_cmp(const void *x, const void *y)
 	return c ? c : a->order - b->order;
 }
 
-uint8_t *ppi_make(const struct gamelist *g, const struct ppi_stamp *st, size_t *len)
+/* What e lacks, from by. 0, or -1: no memory. */
+static int fill(struct mk *e, const struct mk *by)
 {
-	if (g->n > PPI_MAX_GAMES) return NULL;
-	struct mk *m = calloc((size_t)g->n + 1, sizeof *m);
+	const struct mk *t = e->text_len ? e : by, *n = e->name_len ? e : by;
+	char *both = malloc(t->text_len + n->name_len + 1);
+	if (!both) return -1;
+	memcpy(both, t->text, t->text_len);
+	memcpy(both + t->text_len, n->text + n->text_len, n->name_len);
+	if (e->rating == PPI_NO_RATING) e->rating = by->rating;
+	if (!e->year) e->year = by->year;
+	e->name_len = n->name_len;
+	e->text_len = t->text_len;
+	free(e->text);
+	e->text = both;
+	return 0;
+}
+
+static void put_file(uint8_t *p, const struct ppi_file *f)
+{
+	put64(p, f->size);
+	put64(p + 8, (uint64_t)f->sec);
+	put32(p + 16, (uint32_t)f->nsec);
+}
+
+static void get_file(const uint8_t *p, struct ppi_file *f)
+{
+	f->size = get64(p);
+	f->sec = (int64_t)get64(p + 8);
+	f->nsec = (int32_t)get32(p + 16);
+}
+
+uint8_t *ppi_make(const struct gamelist *own, const struct gamelist *more, const struct ppi_stamp *st, size_t *len)
+{
+	if (own->n > PPI_MAX_GAMES || more->n > PPI_MAX_GAMES - own->n) return NULL;
+	const int all = own->n + more->n;
+	struct mk *m = calloc((size_t)all + 1, sizeof *m);
 	char *raw = malloc(PPI_TEXT_MAX * 4 + 1), *clean = malloc(PPI_TEXT_MAX + 1);
 	char title[PPI_TEXT_MAX], stars[64], date[64], name[PPI_NAME_MAX + 1];
 	uint8_t *out = NULL;
 	size_t n = 0, pool = 0, texts = 0;
+	int failed = 0;
 	if (!m || !raw || !clean) goto done;
-	for (int i = 0; i < g->n; i++) {
+	for (int i = 0; i < all; i++) {
+		const struct gamelist *g = i < own->n ? own : more;
+		const int at = i < own->n ? i : i - own->n;
 		size_t klen;
-		const char *key = ppi_key(g->games[i].path, &klen);
+		const char *key = ppi_key(g->games[at].path, &klen);
 		if (!klen || klen > 0xFFFF) continue;
 		struct gl_out v[] = { { .tag = "name", .out = title, .cap = sizeof title },
 		                      { .tag = "desc", .out = raw, .cap = PPI_TEXT_MAX * 4 + 1 },
 		                      { .tag = "rating", .out = stars, .cap = sizeof stars },
 		                      { .tag = "releasedate", .out = date, .cap = sizeof date } };
-		gl_values(g, i, v, 4);
+		gl_values(g, at, v, 4);
 		const int rating = ppi_rating(stars), year = ppi_year(date);
 		size_t tl = ppi_clean_text(raw, v[1].len, clean, PPI_TEXT_MAX + 1);
 		size_t nl = ppi_clean_name(title, v[0].len, name, sizeof name);
@@ -270,6 +306,7 @@ uint8_t *ppi_make(const struct gamelist *g, const struct ppi_stamp *st, size_t *
 		e->key = key;
 		e->key_len = klen;
 		e->order = i;
+		e->more = i >= own->n;
 		e->rating = rating;
 		e->year = year;
 		e->text_len = tl;
@@ -281,16 +318,21 @@ uint8_t *ppi_make(const struct gamelist *g, const struct ppi_stamp *st, size_t *
 		n++;
 	}
 	qsort(m, n, sizeof *m, mk_cmp);
-	/* The same game twice (two entries, or "./a" and "a"): the first in the file is kept. */
+	/* The same game twice in one file (two entries, or "./a" and "a"): the first is kept. */
 	size_t k = 0;
 	for (size_t i = 0; i < n; i++) {
 		if (k && !ppi_cmp(m[k - 1].key, m[k - 1].key_len, m[i].key, m[i].key_len)) {
+			if (m[i].more && !m[k - 1].more) {
+				if (fill(&m[k - 1], &m[i])) failed = 1;
+				m[k - 1].more = 1;
+			}
 			free(m[i].text);
 			continue;
 		}
 		m[k++] = m[i];
 	}
 	n = k;
+	if (failed) goto done;
 	for (size_t i = 0; i < n; i++) {
 		pool += m[i].key_len + m[i].name_len;
 		texts += m[i].text_len;
@@ -300,11 +342,10 @@ uint8_t *ppi_make(const struct gamelist *g, const struct ppi_stamp *st, size_t *
 	out = calloc(total ? total : 1, 1);
 	if (!out) goto done;
 	memcpy(out, PPI_MAGIC, 8);
-	put64(out + 8, st->size);
-	put64(out + 16, (uint64_t)st->sec);
-	put32(out + 24, (uint32_t)st->nsec);
-	put32(out + 28, (uint32_t)n);
-	put32(out + 32, (uint32_t)pool);
+	put_file(out + 8, &st->own);
+	put_file(out + 28, &st->more);
+	put32(out + 48, (uint32_t)n);
+	put32(out + 52, (uint32_t)pool);
 	size_t po = 0, to = table;
 	for (size_t i = 0; i < n; i++) {
 		uint8_t *r = out + PPI_HEAD + PPI_REC * i;
@@ -322,7 +363,7 @@ uint8_t *ppi_make(const struct gamelist *g, const struct ppi_stamp *st, size_t *
 		if (m[i].text_len) memcpy(out + to, m[i].text, m[i].text_len);
 		to += m[i].text_len;
 	}
-	put32(out + 36, fnv(out + PPI_HEAD, PPI_REC * n + pool));
+	put32(out + 56, fnv(out + PPI_HEAD, PPI_REC * n + pool));
 	*len = total;
 done:
 	if (m)
@@ -342,20 +383,42 @@ int ppi_save(const char *path, const uint8_t *b, size_t len)
 	return (s && ss_mkdirs(dir)) ? -1 : ss_write_file(path, b, len);
 }
 
-int ppi_write(const struct gamelist *g, const struct ppi_stamp *st, const char *path)
+uint8_t *ppi_from(const struct ppi_files *f, const struct ppi_stamp *st, size_t *len)
+{
+	struct gamelist own, more;
+	const int refused = gl_load(&own, f->own), none = gl_load(&more, f->more) || !more.n; /* a refused one is empty */
+	uint8_t *b = refused && none ? NULL : ppi_make(&own, &more, st, len);
+	gl_free(&own);
+	gl_free(&more);
+	return b;
+}
+
+int ppi_write(const struct gamelist *own, const struct gamelist *more, const struct ppi_stamp *st, const char *path)
 {
 	size_t len;
-	uint8_t *b = ppi_make(g, st, &len);
+	uint8_t *b = ppi_make(own, more, st, &len);
 	if (!b) return -1;
 	int r = ppi_save(path, b, len);
 	free(b);
 	return r;
 }
 
-int ppi_stamp_of(const char *path, struct ppi_stamp *st)
+void ppi_files_of(const char *games, const char *texts, const char *folder, struct ppi_files *f)
+{
+	snprintf(f->own, sizeof f->own, "%s/Roms/%s/gamelist.xml", games, folder);
+	f->more[0] = 0;
+	if (texts[0]) snprintf(f->more, sizeof f->more, "%s/%s/gamelist.xml", texts, folder);
+}
+
+static int file_stamp(const char *path, struct ppi_file *st)
 {
 	struct stat sb;
-	if (stat(path, &sb) || !S_ISREG(sb.st_mode)) return -1;
+	memset(st, 0, sizeof *st);
+	if (stat(path, &sb)) return -1;
+	if (!S_ISREG(sb.st_mode)) {
+		errno = ENOENT;
+		return -1;
+	}
 	st->size = (uint64_t)sb.st_size;
 #ifdef __APPLE__
 	st->sec = (int64_t)sb.st_mtimespec.tv_sec;
@@ -367,18 +430,25 @@ int ppi_stamp_of(const char *path, struct ppi_stamp *st)
 	return 0;
 }
 
-int ppi_build(const char *src, const char *dst)
+int ppi_stamp_of(const struct ppi_files *f, struct ppi_stamp *st)
+{
+	const int more = f->more[0] && file_stamp(f->more, &st->more) == 0;
+	if (!more) memset(&st->more, 0, sizeof st->more);
+	return file_stamp(f->own, &st->own) == 0 || (more && errno == ENOENT) ? 0 : -1;
+}
+
+int ppi_build(const struct ppi_files *f, const char *dst)
 {
 	struct ppi_stamp st;
-	if (ppi_stamp_of(src, &st)) {
+	size_t len;
+	if (ppi_stamp_of(f, &st)) {
 		if (errno != ENOENT) return -1;
 		unlink(dst);
 		return 1;
 	}
-	struct gamelist g;
-	if (gl_load(&g, src)) return -1;
-	int r = ppi_write(&g, &st, dst);
-	gl_free(&g);
+	uint8_t *b = ppi_from(f, &st, &len);
+	const int r = b ? ppi_save(dst, b, len) : -1;
+	free(b);
 	return r;
 }
 
@@ -392,7 +462,7 @@ void ppi_path(const char *games, const char *sys, char *out, size_t cap)
 size_t ppi_table_len(const uint8_t *head)
 {
 	if (memcmp(head, PPI_MAGIC, 8)) return 0;
-	uint64_t n = get32(head + 28), pool = get32(head + 32);
+	uint64_t n = get32(head + 48), pool = get32(head + 52);
 	if (n > PPI_MAX_GAMES) return 0;
 	return (size_t)(PPI_HEAD + PPI_REC * n + pool);
 }
@@ -403,11 +473,10 @@ int ppi_parse(const uint8_t *b, size_t len, uint64_t file_len, struct ppi_table 
 	if (len < PPI_HEAD) return -1;
 	const size_t need = ppi_table_len(b);
 	if (!need || len < need || file_len < need) return -1;
-	const uint32_t n = get32(b + 28), pool = get32(b + 32);
-	if (fnv(b + PPI_HEAD, PPI_REC * (size_t)n + pool) != get32(b + 36)) return -1;
-	t->stamp.size = get64(b + 8);
-	t->stamp.sec = (int64_t)get64(b + 16);
-	t->stamp.nsec = (int32_t)get32(b + 24);
+	const uint32_t n = get32(b + 48), pool = get32(b + 52);
+	if (fnv(b + PPI_HEAD, PPI_REC * (size_t)n + pool) != get32(b + 56)) return -1;
+	get_file(b + 8, &t->stamp.own);
+	get_file(b + 28, &t->stamp.more);
 	t->n = n;
 	t->pool_len = pool;
 	t->file_len = file_len;
@@ -456,9 +525,14 @@ int ppi_read(const char *path, struct ppi_table *t, int *fd)
 	return -1;
 }
 
-int ppi_same_stamp(const struct ppi_stamp *a, const struct ppi_stamp *b)
+static int same_file(const struct ppi_file *a, const struct ppi_file *b)
 {
 	return a->size == b->size && a->sec == b->sec && a->nsec == b->nsec;
+}
+
+int ppi_same_stamp(const struct ppi_stamp *a, const struct ppi_stamp *b)
+{
+	return same_file(&a->own, &b->own) && same_file(&a->more, &b->more);
 }
 
 int ppi_read_current(const char *path, const struct ppi_stamp *st, struct ppi_table *t, int *fd)

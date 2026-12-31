@@ -83,8 +83,9 @@ void pp_scr_read_state(struct pp_scr_state *out);
 int pp_scr_active(void);
 /* A job left from a run cut off (a power-off, a failure, the menu's exit): the screen's Start says Resume. */
 int pp_scr_job_left(void);
-/* Starts a run in the language in force (its code: en, es, pt, zh) with the saved choices. 0, or -1. */
-int pp_scr_start(const char *lang);
+/* Starts a run in the language in force (its code: en, es, pt, zh) with the saved choices; top: the top of the games'
+ * card. 0, or -1. */
+int pp_scr_start(const char *lang, const char *top);
 /* Stop: the run ends and its job goes. */
 void pp_scr_stop(void);
 /* The menu's exit: the run ends keeping its job. */

@@ -53,7 +53,7 @@ CORES_H700 = chip_cores("h700")
 # A file extension each system accepts, for its stand-in games; the systems are the chip's list, in its order.
 EXT = {"GBA": "gba", "GBC": "gbc", "GB": "gb", "SGB": "gb", "NES": "nes", "SNES": "sfc", "N64": "z64", "MD": "md",
        "SMS": "sms", "GG": "gg", "SG1000": "sg", "SEGACD": "cue", "32X": "32x", "DC": "chd", "PS": "chd", "PSP": "iso",
-       "PCE": "pce", "ARCADE": "zip", "NEOGEO": "zip", "NGP": "ngp", "NGPC": "ngc", "WSC": "wsc", "WS": "ws", "SUPA": "sv",
+       "PCE": "pce", "AMIGA": "adf", "NDS": "nds", "ARCADE": "zip", "NEOGEO": "zip", "NGP": "ngp", "NGPC": "ngc", "WSC": "wsc", "WS": "ws", "SUPA": "sv",
        "A2600": "a26", "LYNX": "lnx", "PKM": "min", "PICO8": "p8", "PORTS": "sh"}
 SYSTEMS = {s: EXT[s] for s in chip_systems("rk3326")}
 SYSTEMS_H700 = {s: EXT[s] for s in chip_systems("h700")}
@@ -646,8 +646,9 @@ def all_systems(c):
 
 
 HOLD_POWER = "down POWER\nsleep 1100\nup POWER\n"
-# Settings > Hotkeys' rows (src/features/hotkeys.h), then Reset to defaults.
-HOTKEY_ROWS = ["hk_hotkey", "hk_ff_hold", "hk_ff_toggle", "hk_save", "hk_load", "hk_slot_minus", "hk_slot_plus", "hk_fps",
+# Settings > Hotkeys' rows: the search's button (src/features/search_screen.h), then RetroArch's hotkeys
+# (src/features/hotkeys.h) and Reset to defaults.
+HOTKEY_ROWS = ["search_button", "hk_hotkey", "hk_ff_hold", "hk_ff_toggle", "hk_save", "hk_load", "hk_slot_minus", "hk_slot_plus", "hk_fps",
                "hk_screenshot", "hk_menu", "hk_quit", "hk_switch", "hk_dpad_stick", "hk_reset"]
 # The systems read, and the status thread's first readings in (waitbattery: the title bar's battery and Wi-Fi icon,
 # the Wi-Fi row, and About's refresh rate, which otherwise come and go with the host's timing).

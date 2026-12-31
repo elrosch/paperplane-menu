@@ -35,6 +35,8 @@ static const struct { const char *folder; int id; const char *ext[6]; int ext_id
 	{ "PS", 57, { 0 }, { 0 } },
 	{ "PSP", 61, { 0 }, { 0 } },
 	{ "PCE", 31, { "cue", "ccd", "chd", "toc", "m3u" }, { 114, 114, 114, 114, 114 } },
+	{ "AMIGA", 64, { "cue", "ccd", "chd", "iso", "mds", "nrg" }, { 130, 130, 130, 130, 130, 130 } }, /* CD32 */
+	{ "NDS", 15, { 0 }, { 0 } },
 	{ "ARCADE", SS_ID_ARCADE, { 0 }, { 0 } },
 	{ "NEOGEO", 142, { 0 }, { 0 } },
 	{ "NGP", 25, { 0 }, { 0 } },
@@ -69,7 +71,7 @@ int ss_system_id(const char *folder, const char *file)
 int ss_is_disc(const char *file)
 {
 	static const char *const disc[] = { "chd", "cue", "iso", "cso", "pbp", "gdi", "cdi", "m3u", "img", "mdf", "toc",
-	                                    "cbn", "ccd", NULL };
+	                                    "cbn", "ccd", "mds", "nrg", NULL };
 	const char *ext = ext_of(file);
 	for (int i = 0; disc[i]; i++)
 		if (!strcasecmp(ext, disc[i])) return 1;

@@ -105,9 +105,10 @@ void test_ppinfo_index(void)
 		"</gameList>\n";
 	struct gamelist g;
 	CHECK(gl_parse(&g, xml, strlen(xml)) == 0);
-	struct ppi_stamp st = { 1234, 1794571200, 5 };
+	const struct gamelist nothing = { 0 };
+	struct ppi_stamp st = { { 1234, 1794571200, 5 }, { 77, 1794571300, 6 } };
 	size_t len = 0;
-	uint8_t *b = ppi_make(&g, &st, &len);
+	uint8_t *b = ppi_make(&g, &nothing, &st, &len);
 	CHECK(b != NULL);
 	gl_free(&g);
 	if (!b) return;
@@ -116,9 +117,8 @@ void test_ppinfo_index(void)
 	struct ppi_table t;
 	CHECK(ppi_parse(b, len, len, &t) == 0);
 	CHECK_EQ(t.n, 6); /* BadDate left out, zelda.GBA the same game as Zelda.gba */
-	CHECK_EQ(t.stamp.size, 1234);
-	CHECK_EQ(t.stamp.sec, 1794571200);
-	CHECK_EQ(t.stamp.nsec, 5);
+	CHECK(ppi_same_stamp(&t.stamp, &st));
+	CHECK(t.stamp.own.size == 1234 && t.stamp.own.sec == 1794571200 && t.stamp.own.nsec == 5 && t.stamp.more.size == 77);
 	char text[128];
 	int z = rec_of(&t, "ZELDA.gba");
 	CHECK(z >= 0 && t.rec[z].rating == 9);
@@ -160,7 +160,7 @@ void test_ppinfo_index(void)
 	/* An empty gamelist: an index of no games. */
 	const char *none = "<gameList></gameList>";
 	CHECK(gl_parse(&g, none, strlen(none)) == 0);
-	b = ppi_make(&g, &st, &len);
+	b = ppi_make(&g, &nothing, &st, &len);
 	gl_free(&g);
 	CHECK(b && len == PPI_HEAD && ppi_parse(b, len, len, &t) == 0 && t.n == 0 && rec_of(&t, "A.gba") == -1);
 	ppi_table_free(&t);
@@ -169,20 +169,21 @@ void test_ppinfo_index(void)
 
 void test_ppinfo_files(void)
 {
-	char src[400], dst[400];
-	snprintf(src, sizeof src, "%s/Roms/GBA/gamelist.xml", g_dir);
+	char dst[400];
+	struct ppi_files src;
+	ppi_files_of(g_dir, "", "GBA", &src);
 	ppi_path(g_dir, "GBA", dst, sizeof dst);
 	char want[400];
 	snprintf(want, sizeof want, "%s/PaperPlane/Cache/Info/GBA.ppi", g_dir);
 	CHECK_STR(dst, want);
-	unlink(src);
+	unlink(src.own);
 	unlink(dst);
-	CHECK_EQ(ppi_build(src, dst), 1); /* no gamelist: nothing */
+	CHECK_EQ(ppi_build(&src, dst), 1); /* no gamelist: nothing */
 	CHECK(access(dst, F_OK) != 0);
 	puts_("Roms/GBA/gamelist.xml", "<gameList><game><path>./A.gba</path><rating>0.5</rating></game></gameList>");
-	CHECK_EQ(ppi_build(src, dst), 0);
+	CHECK_EQ(ppi_build(&src, dst), 0);
 	struct ppi_stamp st, made;
-	CHECK(ppi_stamp_of(src, &st) == 0);
+	CHECK(ppi_stamp_of(&src, &st) == 0);
 	FILE *f = fopen(dst, "rb");
 	uint8_t buf[512];
 	size_t n = f ? fread(buf, 1, sizeof buf, f) : 0;
@@ -190,13 +191,85 @@ void test_ppinfo_files(void)
 	struct ppi_table t;
 	CHECK(ppi_parse(buf, n, n, &t) == 0);
 	made = t.stamp;
-	CHECK(made.size == st.size && made.sec == st.sec && made.nsec == st.nsec);
+	CHECK(ppi_same_stamp(&made, &st) && !made.more.size);
 	CHECK(t.n == 1 && t.rec[0].rating == 5);
 	ppi_table_free(&t);
 	puts_("Roms/GBA/gamelist.xml", "<gameList><game>"); /* refused: the old index stays */
-	CHECK_EQ(ppi_build(src, dst), -1);
+	CHECK_EQ(ppi_build(&src, dst), -1);
 	CHECK(access(dst, F_OK) == 0);
-	unlink(src);
-	CHECK_EQ(ppi_build(src, dst), 1); /* gone: its index too */
+	unlink(src.own);
+	CHECK_EQ(ppi_build(&src, dst), 1); /* gone: its index too */
 	CHECK(access(dst, F_OK) != 0);
+}
+
+/* The index of the files f as it is written to the card, one line a game: name|rating|year|synopsis. */
+static const char *built(const struct ppi_files *f)
+{
+	static char out[1000];
+	char dst[400], text[128];
+	struct ppi_table t;
+	uint8_t buf[2000];
+	size_t at = 0;
+	out[0] = 0;
+	ppi_path(g_dir, "GBA", dst, sizeof dst);
+	if (ppi_build(f, dst)) return "(none)";
+	FILE *in = fopen(dst, "rb");
+	const size_t n = in ? fread(buf, 1, sizeof buf, in) : 0;
+	if (in) fclose(in);
+	if (ppi_parse(buf, n, n, &t)) return "(refused)";
+	for (uint32_t i = 0; i < t.n; i++) {
+		const struct ppi_rec *r = &t.rec[i];
+		text_of(buf, &t, (int)i, text, sizeof text);
+		at += (size_t)snprintf(out + at, sizeof out - at, "%.*s: %.*s|%d|%d|%s\n", r->path_len, t.pool + r->path_off, r->name_len,
+		                       t.pool + r->path_off + r->path_len, r->rating, r->year, text);
+	}
+	ppi_table_free(&t);
+	return out;
+}
+
+/* A media tree's gamelist fills in, text by text, what the folder's own lacks. */
+void test_ppinfo_two_gamelists(void)
+{
+	char texts[400], cmd[900], dst[400];
+	struct ppi_files f;
+	struct ppi_stamp was, now;
+	struct ppi_table t;
+	int fd;
+	snprintf(cmd, sizeof cmd, "rm -rf '%s/Roms/GBA' '%s/texts'", g_dir, g_dir);
+	CHECK_EQ(system(cmd), 0);
+	snprintf(texts, sizeof texts, "%s/texts", g_dir);
+	ppi_files_of(g_dir, texts, "GBA", &f);
+	CHECK(ppi_stamp_of(&f, &was) < 0);
+	CHECK_STR(built(&f), "(none)");
+	puts_("texts/GBA/gamelist.xml",
+	      "<?xml version=\"1.0\"?>\n<alternativeEmulator>\n\t<label>Other</label>\n</alternativeEmulator>\n<gameList>"
+	      "<game><path>./Both.gba</path><name>Theirs</name><desc>Their text</desc><rating>0.2</rating>"
+	      "<releasedate>19990101T000000</releasedate></game>"
+	      "<game><path>./both.GBA</path><name>Again</name></game>"
+	      "<game><path>./Sub/Only.gba</path><name>Only theirs</name><rating>1</rating></game></gameList>");
+	CHECK_STR(built(&f), "Both.gba: Theirs|2|1999|Their text\nSub/Only.gba: Only theirs|10|0|\n");
+	CHECK(ppi_stamp_of(&f, &was) == 0 && !was.own.size && was.more.size);
+
+	puts_("Roms/GBA/gamelist.xml", "<gameList><game><path>./Both.gba</path><name>Ours</name><rating>0.8</rating></game>"
+	                               "<game><path>./New.gba</path><desc>Ours alone</desc></game></gameList>");
+	CHECK_STR(built(&f), "Both.gba: Ours|8|1999|Their text\nNew.gba: |255|0|Ours alone\nSub/Only.gba: Only theirs|10|0|\n");
+
+	/* A change of either file is seen. */
+	ppi_path(g_dir, "GBA", dst, sizeof dst);
+	CHECK(ppi_stamp_of(&f, &now) == 0 && !ppi_same_stamp(&was, &now));
+	CHECK(ppi_read_current(dst, &now, &t, &fd));
+	ppi_table_free(&t);
+	close(fd);
+	puts_("texts/GBA/gamelist.xml", "<gameList><game><path>./Both.gba</path><desc>Longer than it was</desc></game></gameList>");
+	CHECK(ppi_stamp_of(&f, &now) == 0 && !ppi_read_current(dst, &now, &t, &fd));
+	CHECK_STR(built(&f), "Both.gba: Ours|8|0|Longer than it was\nNew.gba: |255|0|Ours alone\n");
+
+	/* One that cannot be read is as one that is not there. */
+	puts_("Roms/GBA/gamelist.xml", "<gameList><game>");
+	CHECK_STR(built(&f), "Both.gba: |255|0|Longer than it was\n");
+	puts_("texts/GBA/gamelist.xml", "<gameList><game>");
+	CHECK_STR(built(&f), "(none)");
+	puts_("Roms/GBA/gamelist.xml", "<gameList><game><path>./Both.gba</path><name>Ours</name></game></gameList>");
+	CHECK_STR(built(&f), "Both.gba: Ours|255|0|\n");
+	CHECK_EQ(system(cmd), 0);
 }

@@ -83,7 +83,7 @@ static struct {
 	char made[NAMEBUF];
 	struct pp_fo_list list;
 	uint64_t avail;
-	struct pp_roms roms; /* after a change under Roms */
+	struct pp_roms roms; /* after a change the lists show */
 	int op;                  /* a batch: enum pp_fo_op, its names (the thread frees them) */
 	char *names;
 	size_t count;
@@ -92,14 +92,22 @@ static struct {
 	struct pp_fo_info info;
 } J;
 
-/* A batch's items in dir: any of them under Roms. */
-static int names_in_roms(const char *dir, const char *names, size_t count)
+/* The game lists show something of the item name in dir (NULL: of dir itself): it is under Roms, or it has to do with the
+ * media tree (listing.h). */
+static int listed(const char *dir, const char *name)
 {
-	char rel[REL];
-	for (size_t i = 0; i < count; i++, names += strlen(names) + 1) {
-		int n = *dir ? snprintf(rel, sizeof rel, "%s/%s", dir, names) : snprintf(rel, sizeof rel, "%s", names);
-		if (n > 0 && (size_t)n < sizeof rel && pp_fo_within(rel, "Roms")) return 1;
-	}
+	char rel[REL], path[REL + 600];
+	const int n = snprintf(rel, sizeof rel, "%s%s%s", dir, *dir && name ? "/" : "", name ? name : "");
+	if (n < 0 || (size_t)n >= sizeof rel) return 0;
+	snprintf(path, sizeof path, "%s/%s", pp_games_root(), rel);
+	return pp_fo_within(rel, "Roms") || pp_media_tree_has(pp_games_top(), NULL, 0, path);
+}
+
+/* A batch's items in dir: any of them. */
+static int any_listed(const char *dir, const char *names, size_t count)
+{
+	for (size_t i = 0; i < count; i++, names += strlen(names) + 1)
+		if (listed(dir, names)) return 1;
 	return 0;
 }
 
@@ -180,13 +188,19 @@ static void *thread_main(void *arg)
 		default: break;
 		}
 		/* A failed or cancelled delete may have removed some of it: the lists are read again
-		 * for any job that may have changed something under Roms. Not when the menu is ending. */
+		 * for any job that may have changed something they show. Not when the menu is ending. */
 		int quitting = atomic_load(&g_quitting);
 		int touched = job != JOB_LIST && err != FO_PROTECTED && err != FO_BAD_PATH && err != FO_OTHER_CARD && err != FO_BAD_NAME &&
-		              (pp_fo_within(a, "Roms") || ((job == JOB_MOVE || job == JOB_COPY) && pp_fo_within(b, "Roms")));
+		              (listed(a, NULL) || ((job == JOB_MOVE || job == JOB_COPY) && listed(b, pp_fo_base(a))));
+		if (job == JOB_RENAME || job == JOB_MKDIR) {
+			char in[REL];
+			if (job == JOB_RENAME) pp_fo_parent(a, in, sizeof in);
+			touched |= err == FO_OK && listed(job == JOB_RENAME ? in : a, name);
+		}
 		if (job == JOB_BATCH)
 			touched = (report.done > 0 || report.stop == FO_CANCELLED || report.stop == FO_IO) &&
-			          (names_in_roms(a, names ? names : "", names ? count : 0) || (op != FO_OP_DELETE && pp_fo_within(b, "Roms")));
+			          (any_listed(a, names ? names : "", names ? count : 0) ||
+			           (op != FO_OP_DELETE && any_listed(b, names ? names : "", names ? count : 0)));
 		free(names);
 		static struct pp_roms roms;
 		if (touched && !quitting) pp_roms_read(root, NULL, &roms);
@@ -587,8 +601,8 @@ int pp_fsc_poll(uint64_t now)
 		else if (job == JOB_RENAME) { pp_fo_parent(s.job_a, dir, sizeof dir); join(dir, s.job_name, where, sizeof where); }
 		else if (job == JOB_MKDIR) join(s.job_a, s.job_name, where, sizeof where);
 		if (job == JOB_BATCH) {
-			/* The folder the items were in (Roms, for items at the top), and where they went. */
-			pp_ui_folders_changed(*s.job_a ? s.job_a : "Roms", s.op != FO_OP_DELETE ? s.job_b : "", &roms);
+			/* The folder the items were in, and where they went ("Roms" for the top: every list). */
+			pp_ui_folders_changed(*s.job_a ? s.job_a : "Roms", s.op == FO_OP_DELETE ? "" : *s.job_b ? s.job_b : "Roms", &roms);
 			return 1;
 		}
 		pp_ui_folders_changed(s.job_a, where, &roms);

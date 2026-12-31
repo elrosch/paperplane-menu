@@ -156,12 +156,12 @@ class Base(unittest.TestCase):
                            timeout=HANG_GUARD)
         return r.returncode, self.kv(os.path.join(self.run, "signin"))
 
-    def start(self, lang="en", **env):
-        return subprocess.Popen([BIN, "start", "--lang", lang], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    def start(self, lang="en", top=None, **env):
+        return subprocess.Popen([BIN, "start", "--lang", lang] + (["--top", top] if top else []), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 env=self.env(**env))
 
-    def run_to_end(self, lang="en", **env):
-        p = self.start(lang, **env)
+    def run_to_end(self, lang="en", top=None, **env):
+        p = self.start(lang, top, **env)
         out, err = p.communicate(timeout=HANG_GUARD)
         self.assertNotIn("ERROR: AddressSanitizer", err)
         self.assertNotIn("runtime error", err)
@@ -299,10 +299,10 @@ class TestRun(Base):
         # The menu's info index (src/features/ppinfo.h), written with the gamelist: the game's name, rating, synopsis and year.
         with open(os.path.join(self.games, "PaperPlane", "Cache", "Info", "MD.ppi"), "rb") as fh:
             ppi = fh.read()
-        self.assertEqual(ppi[:8], b"PPINFO3\0")
-        self.assertEqual(int.from_bytes(ppi[28:32], "little"), 1)
-        self.assertEqual(ppi[40 + 6], 8)  # 0.80: four stars, in half stars
-        self.assertEqual(int.from_bytes(ppi[40 + 14:40 + 16], "little"), 1991)  # <releasedate>19910623T000000
+        self.assertEqual(ppi[:8], b"PPINFO4\0")
+        self.assertEqual(int.from_bytes(ppi[48:52], "little"), 1)
+        self.assertEqual(ppi[60 + 6], 8)  # 0.80: four stars, in half stars
+        self.assertEqual(int.from_bytes(ppi[60 + 14:60 + 16], "little"), 1991)  # <releasedate>19910623T000000
         self.assertTrue(ppi.endswith(b"Sonic (USA).mdGame 3Fast <blue> & \"hedgehog\"."))
         self.assertEqual(self.journal_files(), [])  # a finished run leaves no job
         self.assertEqual(self.temp_files(), [])
@@ -367,6 +367,130 @@ class TestRun(Base):
         rc, st = self.run_to_end()
         self.assertEqual((st["state"], st["skipped"], st["found"]), ("done", "1", "0"))
         self.assertEqual(self.calls("jeuInfos.php"), [])
+
+    OTHERS = {"images": ["Deep-thumb.png", "Game-image.png", "Game-thumb.jpg"], "videos": ["Deep.mp4", "Game-video.mp4"],
+              "Imgs": ["Plain.png"]}
+
+    def another_systems_media(self):
+        """Games whose media another system has scraped, one of them in a folder below."""
+        roms = {n: n.encode() * 40 for n in ("Game.gba", "Plain.gba", "Hacks/Deep.gba", "None.gba")}
+        for n, data in roms.items():
+            self.rom("GBA", n, data)
+        for sub, names in self.OTHERS.items():
+            for n in names:
+                self.rom("GBA", f"{sub}/{n}", b"theirs")
+        self.server.world(games=[game(i + 1, GBA, data, os.path.basename(n)) for i, (n, data) in enumerate(roms.items())])
+
+    def check_others_kept(self):
+        for sub, names in self.OTHERS.items():
+            self.assertEqual(self.media("GBA", sub), names)
+            for n in names:
+                with open(os.path.join(self.games, "Roms", "gba", sub, n), "rb") as fh:
+                    self.assertEqual(fh.read(), b"theirs")
+
+    def test_what_another_system_scraped_is_there_already(self):
+        self.another_systems_media()
+        self.settings(screenshot="on", video="on", label="off")
+        rc, st = self.run_to_end()
+        self.assertEqual((rc, st["state"], st["failed"]), (0, "done", "0"), st)
+        self.assertEqual(self.media("GBA", "boxart"), ["None.jpg"])
+        self.assertEqual([os.path.splitext(n)[0] for n in self.media("GBA", "screenshots")], ["None", "Plain"])
+        self.assertEqual(self.media("GBA", "video"), ["None.mp4", "Plain.mp4"])
+        self.assertEqual(self.media("GBA", "Hacks/boxart") + self.media("GBA", "Hacks/video"), [])
+        self.assertEqual([os.path.splitext(n)[0] for n in self.media("GBA", "Hacks/screenshots")], ["Deep"])
+        self.check_others_kept()
+
+    def test_overwrite_leaves_another_systems_media(self):
+        self.another_systems_media()
+        self.settings(overwrite="on", video="on", label="off")
+        rc, st = self.run_to_end()
+        self.assertEqual((rc, st["state"], st["failed"]), (0, "done", "0"), st)
+        self.assertEqual(self.media("GBA", "boxart"), ["Game.jpg", "None.jpg", "Plain.jpg"])
+        self.assertEqual(self.media("GBA", "Hacks/video"), ["Deep.mp4"])
+        self.check_others_kept()
+
+    KEPT_APART = {"ES-DE/downloaded_media/gba/covers/Game.png": b"theirs", "ES-DE/downloaded_media/gba/covers/Hacks/Deep.jpg": b"theirs",
+                  "ES-DE/downloaded_media/gba/covers/Deep.png": b"theirs", "ES-DE/downloaded_media/gba/videos/Plain.mp4": b"theirs",
+                  "ES-DE/downloaded_media/gba/covers/Plain.webp": b"theirs", "downloaded_media/gba/covers/None.png": b"theirs",
+                  "ES-DE/gamelists/gba/gamelist.xml":
+                      b'<?xml version="1.0"?>\n<alternativeEmulator>\n\t<label>Other</label>\n</alternativeEmulator>\n<gameList>\n'
+                      b"\t<game>\n\t\t<path>./Game.gba</path>\n\t\t<name>Their Game</name>\n\t\t<desc>Their text</desc>\n"
+                      b"\t\t<rating>0.3</rating>\n\t</game>\n"
+                      b"\t<game>\n\t\t<path>./Plain.gba</path>\n\t\t<name>Their Plain</name>\n\t\t<desc>Their plain text</desc>\n\t</game>\n"
+                      b"</gameList>\n"}
+
+    def kept_apart(self):
+        """Games whose media and texts another system keeps at the top of the card, one of them in a folder below."""
+        roms = {n: n.encode() * 40 for n in ("Game.gba", "Plain.gba", "Hacks/Deep.gba", "None.gba")}
+        for n, data in roms.items():
+            self.rom("GBA", n, data)
+        for n, data in self.KEPT_APART.items():
+            p = os.path.join(self.games, n)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "wb") as fh:
+                fh.write(data)
+        self.server.world(games=[game(i + 1, GBA, data, os.path.basename(n)) for i, (n, data) in enumerate(roms.items())])
+
+    def check_kept_apart(self):
+        found = {}
+        for top in ("ES-DE", "downloaded_media"):
+            for dp, _, fn in os.walk(os.path.join(self.games, top)):
+                for n in fn:
+                    with open(os.path.join(dp, n), "rb") as fh:
+                        found[os.path.relpath(os.path.join(dp, n), self.games)] = fh.read()
+        self.assertEqual(found, self.KEPT_APART)
+
+    def index_texts(self):
+        """The menu's info index of GBA: (name, rating in half stars, synopsis) by path."""
+        with open(os.path.join(self.games, "PaperPlane", "Cache", "Info", "GBA.ppi"), "rb") as fh:
+            b = fh.read()
+        num = lambda at, n: int.from_bytes(b[at:at + n], "little")  # noqa: E731
+        pool, games = 60 + 16 * num(48, 4), {}
+        for r in range(60, pool, 16):
+            path = pool + num(r, 4)
+            name = path + num(r + 4, 2)
+            games[b[path:name].decode()] = (b[name:name + b[r + 7]].decode(), b[r + 6], b[num(r + 8, 4):num(r + 8, 4) + num(r + 12, 2)].decode())
+        return games
+
+    def test_what_another_system_keeps_apart_is_there_already(self):
+        """In the game's own folder there and in the first place alone; its texts stay when the folder gets a gamelist.xml."""
+        self.kept_apart()
+        self.settings(video="on", label="off")
+        rc, st = self.run_to_end(top=self.games)
+        self.assertEqual((rc, st["state"], st["failed"]), (0, "done", "0"), st)
+        self.assertEqual(self.media("GBA", "boxart"), ["None.jpg", "Plain.jpg"])
+        self.assertEqual(self.media("GBA", "video"), ["Game.mp4", "None.mp4"])
+        self.assertEqual(self.media("GBA", "Hacks/boxart"), [])
+        self.assertEqual(self.media("GBA", "Hacks/video"), ["Deep.mp4"])
+        xml = self.gamelist("GBA")
+        self.assertNotIn("Their", xml)
+        self.assertEqual(xml.count("<desc>"), 2)  # Deep's and None's
+        texts = self.index_texts()
+        self.assertEqual(texts["Game.gba"], ("Their Game", 3, "Their text"))
+        self.assertEqual(texts["Plain.gba"], ("Their Plain", 8, "Their plain text"))
+        self.assertEqual(texts["None.gba"][0], "Game 4")
+        self.check_kept_apart()
+
+    def test_nothing_missing_with_what_is_kept_apart_makes_no_request(self):
+        self.kept_apart()
+        for n in ("Plain.gba", "None.gba", "Hacks/Deep.gba"):
+            os.remove(os.path.join(self.games, "Roms", "gba", n))
+        self.settings(label="off")
+        rc, st = self.run_to_end(top=self.games)
+        self.assertEqual((st["state"], st["skipped"], st["found"]), ("done", "1", "0"))
+        self.assertEqual(self.calls("jeuInfos.php"), [])
+        self.assertFalse(os.path.exists(os.path.join(self.games, "Roms", "gba", "gamelist.xml")))
+        self.check_kept_apart()
+
+    def test_overwrite_leaves_what_is_kept_apart(self):
+        self.kept_apart()
+        self.settings(overwrite="on", video="on", label="off")
+        rc, st = self.run_to_end(top=self.games)
+        self.assertEqual((rc, st["state"], st["failed"]), (0, "done", "0"), st)
+        self.assertEqual(self.media("GBA", "boxart"), ["Game.jpg", "None.jpg", "Plain.jpg"])
+        self.assertEqual(self.media("GBA", "Hacks/video"), ["Deep.mp4"])
+        self.assertEqual(self.index_texts()["Game.gba"][:2], ("Game 1", 8))
+        self.check_kept_apart()
 
     def test_overwrite_replaces_media_and_texts(self):
         data = b"y" * 77

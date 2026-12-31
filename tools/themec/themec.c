@@ -119,7 +119,9 @@ struct lang {
 	int ntitles;
 	char *hint[8];
 	int nhints;
-	char *ghint[4]; /* the game lists' footer */
+	char *rhint[8]; /* the same with Recent games' hint */
+	int nrhints;
+	char *ghint[8]; /* the game lists' footer */
 	int nghints;
 	char *count, *clock[2], *osd[2], *join;
 	int nclocks, nosd;
@@ -1229,11 +1231,19 @@ static void lang_default(struct run *r)
 	snprintf(l->code, sizeof l->code, "en");
 	for (int i = 0; i < pp_system_count && l->ntitles < PP_MAX_SYSTEMS; i++) l->title[l->ntitles++] = xstrdup(pp_systems[i].title);
 	l->title[l->ntitles++] = xstrdup("Settings");
-	l->hint[l->nhints++] = xstrdup("A Open    Start Settings    F Recent");
-	l->hint[l->nhints++] = xstrdup("A Open    Start Settings    Menu Recent");
-	l->hint[l->nhints++] = xstrdup("A Open    Start Settings");
-	l->ghint[l->nghints++] = xstrdup("A Play    Y Restart    L/R Page    L2/R2 Letter");
-	l->ghint[l->nghints++] = xstrdup("A Play    L/R Page    L2/R2 Letter");
+	static const char *const hint[] = { "X Search    Start Settings", "Select Search    Start Settings", "Start Settings" };
+	for (int i = 0; i < 3; i++) {
+		char recent[80];
+		l->hint[l->nhints++] = xstrdup(hint[i]);
+		snprintf(recent, sizeof recent, "%s    F Recent", hint[i]);
+		l->rhint[l->nrhints++] = xstrdup(recent);
+		snprintf(recent, sizeof recent, "%s    Menu Recent", hint[i]);
+		l->rhint[l->nrhints++] = xstrdup(recent);
+	}
+	static const char *const ghint[] = { "A Play    Y Restart    X Search    L2/R2 Letter", "A Play    Y Restart    Select Search    L2/R2 Letter",
+	                                     "A Play    Y Restart    L/R Page    L2/R2 Letter", "A Play    X Search    L/R Page    L2/R2 Letter",
+	                                     "A Play    Select Search    L/R Page    L2/R2 Letter", "A Play    L/R Page    L2/R2 Letter" };
+	for (int i = 0; i < 6; i++) l->ghint[l->nghints++] = xstrdup(ghint[i]);
 	l->count = xstrdup("9999 games");
 	l->clock[0] = xstrdup("12:59 am");
 	l->clock[1] = xstrdup("12:59 pm");
@@ -1245,8 +1255,8 @@ static void lang_default(struct run *r)
 }
 
 /* The strings file (ppthemec(1) --strings): "lang <code>" starts a language; then "title", "hint" (the systems page's
- * help), "ghint" (the game lists' footer), "count", "clock", "osd" and "join" lines, a space, the text. 0, or -1 with
- * why. */
+ * help), "rhint" (the help with Recent games' hint, which the menu leaves out where the line does not fit), "ghint" (the
+ * game lists' footer), "count", "clock", "osd" and "join" lines, a space, the text. 0, or -1 with why. */
 static int read_strings(struct run *r, const char *path, char *why, size_t whylen)
 {
 	FILE *fh = fopen(path, "rb");
@@ -1276,7 +1286,8 @@ static int read_strings(struct run *r, const char *path, char *why, size_t whyle
 		if (!l) goto bad;
 		if (!strcmp(k, "title") && l->ntitles < PP_MAX_SYSTEMS + 2) l->title[l->ntitles++] = xstrdup(v);
 		else if (!strcmp(k, "hint") && l->nhints < 8) l->hint[l->nhints++] = xstrdup(v);
-		else if (!strcmp(k, "ghint") && l->nghints < 4) l->ghint[l->nghints++] = xstrdup(v);
+		else if (!strcmp(k, "rhint") && l->nrhints < 8) l->rhint[l->nrhints++] = xstrdup(v);
+		else if (!strcmp(k, "ghint") && l->nghints < 8) l->ghint[l->nghints++] = xstrdup(v);
 		else if (!strcmp(k, "count") && !l->count) l->count = xstrdup(v);
 		else if (!strcmp(k, "clock") && l->nclocks < 2) l->clock[l->nclocks++] = xstrdup(v);
 		else if (!strcmp(k, "osd") && l->nosd < 2) l->osd[l->nosd++] = xstrdup(v);
@@ -1568,8 +1579,9 @@ static int home_check(const struct run *r, const struct pp_thm *t, int w, int h,
 {
 	const struct thm_measure m = { (void *)L, m_width, m_height, m_covers, m_help_width };
 	const char *const *titles = (const char *const *)lg->title, *const *hints = (const char *const *)lg->hint;
+	const char *const *rhints = (const char *const *)lg->rhint;
 	const char *const *clocks = (const char *const *)lg->clock, *const *osd = (const char *const *)lg->osd;
-	const struct thm_texts x = { titles, lg->ntitles, hints, lg->nhints, lg->count, clocks, lg->nclocks, osd, lg->nosd,
+	const struct thm_texts x = { titles, lg->ntitles, hints, lg->nhints, rhints, lg->nrhints, lg->count, clocks, lg->nclocks, osd, lg->nosd,
 	                             lg->join, r->cjk != NULL };
 	return thm_home_check(t, w, h, large, &m, &x, why, whylen);
 }
@@ -1751,6 +1763,12 @@ static void home_bg_reads(struct run *r, struct sized *s, struct ent *hb, const 
 		int nw = LW(TR_HOME_NAME, in_case(t->v[THM_FONT_CASE + TR_HOME_NAME] == THM_CASE_UPPER, lg->title[i], up, sizeof up));
 		if (nw > name_w) name_w = nw;
 	}
+	int help_w = 0;
+	const int help_max = thm_help_max(t, w);
+	for (int i = 0; i < lg->nhints + lg->nrhints; i++) {
+		const int lw = m_help_width((void *)Lp, i < lg->nhints ? lg->hint[i] : lg->rhint[i - lg->nhints], help_max);
+		if (lw <= help_max && lw > help_w) help_w = lw;
+	}
 	int status_w = LW(TR_HOME_STATUS, THM_STATUS_TEXT) + THM_STATUS_ICONS_W + gap;
 	if (joined) status_w += clock_w + gap;
 	/* Each text's content (cw x ch) and the colours drawn on it. */
@@ -1759,7 +1777,7 @@ static void home_bg_reads(struct run *r, struct sized *s, struct ent *hb, const 
 		{ TI_HOME_COUNT, LW(TR_HOME_COUNT, lg->count), LH(TR_HOME_COUNT), { PR_TEXT_DIM }, 1 },
 		{ TI_HOME_CLOCK, clock_w, LH(TR_HOME_CLOCK), { PR_TEXT }, 1 },
 		{ TI_HOME_STATUS, status_w, LH(TR_HOME_STATUS) > THM_STATUS_ICONS_H ? LH(TR_HOME_STATUS) : THM_STATUS_ICONS_H, { PR_TEXT }, 1 },
-		{ TI_HOME_HELP, LW(TR_HOME_HELP, lg->hint[0]), LH(TR_HOME_HELP), { PR_TEXT_DIM, PR_HINT_KEY }, 2 },
+		{ TI_HOME_HELP, help_w, LH(TR_HOME_HELP), { PR_TEXT_DIM, PR_HINT_KEY }, 2 },
 	};
 	for (unsigned k = 0; k < sizeof texts / sizeof texts[0]; k++) {
 		const int i = texts[k].item;
@@ -3153,9 +3171,10 @@ static int items_check(struct run *r, struct sized *s, struct fcache *fc, int *n
 				const char *name = thm_item_names[item[k]];
 				const int on_foot = x->y + x->h > bottom;
 				int hints_w = 0;
-				const int nh = item[k] >= TI_GAMES_NAME ? lg->nghints : lg->nhints;
+				char *const *lines = item[k] >= TI_GAMES_NAME ? lg->ghint : lg->nrhints ? lg->rhint : lg->hint;
+				const int nh = item[k] >= TI_GAMES_NAME ? lg->nghints : lg->nrhints ? lg->nrhints : lg->nhints;
 				for (int q = 0; q < nh; q++) {
-					int c = tc_utf8_cols(item[k] >= TI_GAMES_NAME ? lg->ghint[q] : lg->hint[q]);
+					int c = tc_utf8_cols(lines[q]);
 					if (c > hints_w) hints_w = c;
 				}
 				hints_w = margin + (hints_w * cw < w - 2 * margin ? hints_w * cw : w - 2 * margin);
@@ -3675,6 +3694,7 @@ static void free_run(struct run *r)
 		struct lang *l = &r->lang[i];
 		for (int k = 0; k < l->ntitles; k++) free(l->title[k]);
 		for (int k = 0; k < l->nhints; k++) free(l->hint[k]);
+		for (int k = 0; k < l->nrhints; k++) free(l->rhint[k]);
 		for (int k = 0; k < l->nghints; k++) free(l->ghint[k]);
 		free(l->count);
 		free(l->clock[0]);

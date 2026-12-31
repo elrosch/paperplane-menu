@@ -52,7 +52,9 @@ void test_emulators(void)
 		{ "A2600", "Stella" }, { "LYNX", "Handy" }, { "PKM", "PokeMini" }, { "PICO8", "fake-08" },
 	};
 	for (size_t i = 0; i < sizeof loose / sizeof loose[0]; i++) CHECK_STR(pp_core_name(pp_loose_core(loose[i][0])), loose[i][1]);
-	CHECK(pp_loose_core("PORTS") == NULL);
+	CHECK(!pp_loose_core("PORTS") && !pp_loose_core("AMIGA") && !pp_loose_core("NDS")); /* their cores had folders from the start */
+	/* An emulator with options of its own is not its system's first. */
+	for (int k = 0; k < PP_EMU_SYSTEMS; k++) CHECK(!pp_emu_row(pp_emu_system(k), 0)->options);
 	for (int i = 0; i < pp_system_count; i++) CHECK(!pp_systems[i].core || *pp_core_name(pp_systems[i].core));
 
 	snprintf(g_dir, sizeof g_dir, "/tmp/pp-unit-emu-%d", (int)getpid());
@@ -103,6 +105,8 @@ void test_emulators(void)
 	}
 	check_pick("GBA", "arqgba", "a.agb", "gpsp");
 	check_pick("GBA", "arqgba", "a.bin", "arqgba");
+	for (const char *f = "a.adz\0a.hdf\0"; *f; f += strlen(f) + 1) check_pick("AMIGA", "arqm68k", f, "puae2021");
+	for (const char *f = "a.adf\0a.lha\0a.m3u\0a.chd\0a.7z\0"; *f; f += strlen(f) + 1) check_pick("AMIGA", "arqm68k", f, "arqm68k");
 	/* A directory too long for the first look; a zip that is none, or missing: the chosen core says so. */
 	static unsigned char big[70000];
 	const char *names[] = { "x.agb", "y.gba" };

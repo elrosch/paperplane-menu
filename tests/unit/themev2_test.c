@@ -196,10 +196,10 @@ void test_themev2_home_check(void)
 {
 	static struct pp_thm t;
 	char why[160];
-	static const char *const titles[] = { "Game Boy Advance", "Settings" }, *const hints[] = { "A Open    Start Settings" };
+	static const char *const titles[] = { "Game Boy Advance", "Settings" }, *const hints[] = { "X Search    Start Settings" };
 	static const char *const clocks[] = { "12:59 pm" }, *const osd[] = { "Vol 100" };
 	const struct thm_measure m = { NULL, cell_w, cell_h, cell_covers, cell_help };
-	struct thm_texts x = { titles, 2, hints, 1, "9999 games", clocks, 1, osd, 1, "%s - %s", 1 };
+	struct thm_texts x = { titles, 2, hints, 1, NULL, 0, "9999 games", clocks, 1, osd, 1, "%s - %s", 1 };
 	row_view(&t);
 	CHECK_EQ(thm_home_check(&t, 640, 480, 0, &m, &x, why, sizeof why), 0);
 	/* The status's widest: "TEST  100%", the clock and the icons, from its place to the right. */
@@ -225,6 +225,24 @@ void test_themev2_home_check(void)
 	t.v[THM_IV(TI_HOME_NAME, TIV_W)] = 100;
 	CHECK_EQ(thm_home_check(&t, 640, 480, 0, &m, &x, why, sizeof why), -1);
 	CHECK_STR(why, "a name does not fit home.name's size");
+	/* The help wider than its room: a line without Recent games' hint only (55 columns, 660 px). */
+	row_view(&t);
+	static const char *const wide[] = { "Select Search    Start Settings               Menu Recent" };
+	x.rhints = wide, x.nrhints = 1;
+	CHECK_EQ(thm_home_check(&t, 640, 480, 0, &m, &x, why, sizeof why), 0);
+	x.hints = wide;
+	CHECK_EQ(thm_home_check(&t, 640, 480, 0, &m, &x, why, sizeof why), -1);
+	CHECK_STR(why, "the help does not fit the screen");
+	x.hints = hints;
+	/* One with it that fits is clear of the other items too. */
+	static const char *const recent[] = { "X Search    Start Settings    F Recent" };
+	x.rhints = recent;
+	t.v[THM_IV(TI_HOME_COUNT, TIV_X)] = 400;
+	t.v[THM_IV(TI_HOME_COUNT, TIV_Y)] = 448;
+	CHECK_EQ(thm_home_check(&t, 640, 480, 0, &m, &x, why, sizeof why), -1);
+	CHECK_STR(why, "home.count reaches home.help");
+	x.nrhints = 0;
+	CHECK_EQ(thm_home_check(&t, 640, 480, 0, &m, &x, why, sizeof why), 0);
 	/* A character the help's atlas lacks, with need_cover only. */
 	row_view(&t);
 	static const char *const odd[] = { "A Open~" };

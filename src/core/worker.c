@@ -99,6 +99,33 @@ const char *pp_games_root(void)
 	return pp_env("PAPERPLANE_GAMES", "/mnt/games");
 }
 
+const char *pp_games_top(void)
+{
+	static _Thread_local char top[600];
+	const char *card = pp_gc_root();
+	if (!card) return pp_games_root();
+	if (!atomic_load(&pp_roms_is_top)) return card;
+	snprintf(top, sizeof top, "%s/Roms", pp_games_root());
+	return top;
+}
+
+static pthread_mutex_t g_tree_m = PTHREAD_MUTEX_INITIALIZER;
+static struct pp_media_tree g_tree; /* under g_tree_m */
+static atomic_int g_tree_known;
+
+void pp_worker_tree(struct pp_media_tree *out)
+{
+	pthread_mutex_lock(&g_tree_m);
+	if (!atomic_exchange(&g_tree_known, 1)) {
+		pp_media_tree_find(pp_games_top(), &g_tree);
+		if (pp_testlog) pp_log_event("media_tree", "media=%s texts=%s", g_tree.media, g_tree.texts);
+	}
+	*out = g_tree;
+	pthread_mutex_unlock(&g_tree_m);
+}
+
+void pp_worker_tree_again(void) { atomic_store(&g_tree_known, 0); }
+
 static void wake_ui(void)
 {
 	char b = 1;
@@ -607,13 +634,69 @@ static int reset_retroarch(void)
 	return rc < 0 ? -1 : removed;
 }
 
+/* The systems' folders whose last listing saw media folders that the folders below them use too (listing.h pp_media_place
+ * top): a folder below one looks for none itself. The worker's alone. */
+static struct { char *path; unsigned dirs; } g_tops[PP_FOLDERS_MAX];
+static int g_ntops;
+
+/* 1 when they are others than before. */
+static int note_top(const char *path, unsigned media)
+{
+	const unsigned dirs = media & pp_media_top_dirs();
+	int i = 0;
+	while (i < g_ntops && strcmp(g_tops[i].path, path)) i++;
+	if (i == g_ntops) {
+		if (!dirs || i == PP_FOLDERS_MAX || !(g_tops[i].path = strdup(path))) return 0;
+		g_ntops++;
+	}
+	const int other = g_tops[i].dirs != dirs;
+	g_tops[i].dirs = dirs;
+	return other;
+}
+
+/* For a folder below a system's: those of the system's folder, its path into top. */
+static unsigned top_media(const struct pp_dir *d, char *top, size_t len)
+{
+	size_t n;
+	const char *rest, *name = d->whole || !g_ntops ? NULL : pp_roms_split(pp_games_root(), d->path, &n, &rest);
+	if (!name || snprintf(top, len, "%.*s", (int)(name + n - d->path), d->path) >= (int)len) return 0;
+	for (int i = 0; i < g_ntops; i++)
+		if (!strcmp(g_tops[i].path, top)) return g_tops[i].dirs;
+	return 0;
+}
+
+/* The media folders that a list's games have and that are not beside them, in order. */
+struct elsewhere {
+	int n;
+	struct pp_media_more at[1 + PP_SOURCES_MAX];
+	char path[1 + PP_SOURCES_MAX][PP_TREE_PATH];
+};
+
+static unsigned look_elsewhere(struct pp_dir *d, const char *const *paths, int n, const struct pp_media_tree *tree,
+                               struct elsewhere *e)
+{
+	unsigned all = d->top_dirs = top_media(d, e->path[0], sizeof e->path[0]);
+	e->n = 0;
+	if (all) e->at[e->n++] = (struct pp_media_more){ pp_media_places, all, 0, e->path[0], "" };
+	for (int i = 0; tree->media[0] && i < n; i++) {
+		size_t len;
+		const char *sub, *name = pp_roms_split(pp_games_root(), paths[i], &len, &sub);
+		const unsigned dirs = name ? pp_media_tree_dirs(tree, name, len, e->path[e->n], sizeof e->path[0]) : 0;
+		if (!dirs) continue;
+		e->at[e->n] = (struct pp_media_more){ pp_media_tree_places, dirs, i, e->path[e->n], sub };
+		e->n++;
+		all |= dirs;
+	}
+	return all;
+}
+
 /* Which games have a picture or a clip. After the list is out, so that the list comes no
  * later than without it; only for a folder that has media folders. */
-static void index_media(struct pp_dir *d)
+static void index_media(struct pp_dir *d, const struct elsewhere *e)
 {
 	uint64_t t0 = pp_now_ms();
 	const char *paths[PP_SOURCES_MAX];
-	if (pp_media_index_build(paths, dir_paths(d, paths), &d->list, &d->media) < 0) {
+	if (pp_media_index_build(paths, dir_paths(d, paths), e->at, e->n, &d->list, &d->media) < 0) {
 		pp_log("media index %s: no memory", d->path);
 		return;
 	}
@@ -629,19 +712,32 @@ static void do_scan(struct pp_dir *d)
 	struct pp_listing l;
 	const char *paths[PP_SOURCES_MAX];
 	const int n = dir_paths(d, paths);
+#ifdef PP_HOST
+	static int lists; /* host tests: a slow card, its first list read and the others once the script makes this file */
+	const char *gate = lists++ ? getenv("PP_FAKE_LISTS_GATE") : NULL;
+	while (gate && access(gate, F_OK) != 0) usleep(5000);
+#endif
 	int rc = pp_list_dirs(paths, n, d->sys ? d->sys->exts : NULL, &l, &d->progress, pause_check);
 	if (rc == 0) {
+		struct pp_media_tree tree;
+		struct elsewhere more;
+		int tops = 0;
+		pp_worker_tree(&tree);
+		for (int i = 0; d->whole && i < n; i++) tops |= note_top(paths[i], l.src_media[i]);
+		l.media_dirs |= look_elsewhere(d, paths, n, &tree, &more);
 		pause_check();
-		struct pp_names_save *names = d->sys ? pp_names_list(pp_games_root(), d->sys, paths, n, &l) : NULL; /* before the UI sees it */
+		/* before the UI sees it */
+		struct pp_names_save *names = d->sys ? pp_names_list(pp_games_root(), tree.texts, d->sys, paths, n, &l) : NULL;
 		d->list = l;
 		/* The carousel's count, when no folder is in it: its files (folders come first in the list). */
 		if (!l.count || !l.items[0].is_dir) atomic_store(&d->games, (int)(l.count > INT32_MAX ? INT32_MAX : l.count));
 		atomic_store(&d->state, DIR_READY);
+		if (tops) atomic_store(&pp_startup.tops_changed, 1);
 		uint64_t dt = pp_now_ms() - t0;
 		pp_log_event("folder_read", "items=%zu ms=%llu%s path=%s", l.count, (unsigned long long)dt, d->n_more ? " more=1" : "", d->path);
 		if (l.media_dirs) {
 			wake_ui();
-			index_media(d);
+			index_media(d, &more);
 		}
 		if (names) {
 			wake_ui();
@@ -1217,6 +1313,11 @@ static void *worker_main(void *arg)
 	folders_make(root, roms, focus);
 	ensure_dir(root, "Saves");
 	ensure_dir(root, "States");
+	for (int i = 0; i < pp_system_count; i++) {
+		const char *folder = pp_system_bios_folder(&pp_systems[i]);
+		char rel[64];
+		if (folder && snprintf(rel, sizeof rel, "Bios/%s", folder) < (int)sizeof rel) ensure_dir(root, rel);
+	}
 
 	pp_gc_remember(root);
 	if (pp_gc_in_use()) pp_gc_sync(root); /* the folders made on it: pulled from here on it needs no repair */
@@ -1268,6 +1369,14 @@ loop:;
 			pthread_cond_wait(&g_cv, &g_m);
 		}
 		g_pass = 1;
+#ifdef PP_HOST
+		const char *hold = getenv("PP_FAKE_WORKER_HOLD"); /* host tests: nothing is taken from the queue while this file is there */
+		while (hold && access(hold, F_OK) == 0) {
+			pthread_mutex_unlock(&g_m);
+			usleep(1000);
+			pthread_mutex_lock(&g_m);
+		}
+#endif
 		if (pp_cap.readahead) pp_readahead_card(1);
 		do_flush = g_flush_wanted; g_flush_wanted = 0;
 		do_save = g_settings_dirty; g_settings_dirty = 0;

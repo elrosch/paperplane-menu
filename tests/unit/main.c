@@ -26,6 +26,7 @@ int main(void)
 	test_settings_game_list();
 	test_settings_menu_controls();
 	test_settings_tap_to_power();
+	test_settings_search_button();
 	test_settings_choices();
 	test_settings_picture();
 	test_settings_focus();
@@ -45,6 +46,10 @@ int main(void)
 	test_idle_saver();
 	test_battery();
 	test_media_index();
+	test_media_places();
+	test_media_other_systems();
+	test_media_tree();
+	test_media_hidden_folders();
 	test_port_json();
 	test_port_gameinfo();
 	test_port_art();
@@ -78,6 +83,7 @@ int main(void)
 	test_systems();
 	test_folder_names();
 	test_folders_read();
+	test_listing_playlists();
 	test_scrape_json();
 	test_scrape_pick();
 	test_scrape_own();
@@ -101,10 +107,12 @@ int main(void)
 	test_ppinfo_values();
 	test_ppinfo_index();
 	test_ppinfo_files();
+	test_ppinfo_two_gamelists();
 	test_names_clean();
 	test_names_folders();
 	test_names_old_folder();
 	test_names();
+	test_names_media_tree();
 	test_preview_wrap();
 	test_preview_scroll();
 	test_preview_star();
@@ -125,6 +133,9 @@ int main(void)
 	test_netapps();
 	test_bt_parse();
 	test_keyboard();
+	test_search_fold();
+	test_search_query();
+	test_search_rank();
 	test_log_prune();
 	test_rename_synced();
 	test_tz();

@@ -35,8 +35,7 @@ KEY_POWER, KEY_VOLDOWN, KEY_VOLUP = 116, 114, 115
 
 def raw(level):
     """The volume's register value for a level, kernel_rk3326_mainline.h PP_VOLUME_RAW."""
-    u = 0 if level == 0 else 255 - (20 - level) * 8
-    return 255 - (192 - u * 174 // 255)
+    return (63, 93, 106, 120, 133, 144, 154, 163, 171, 176, 182, 187, 193, 198, 204, 209, 215, 220, 226, 231, 237)[level]
 BTN_B, BTN_A = 304, 305
 DPAD_DOWN = 545
 BTN_F = 708

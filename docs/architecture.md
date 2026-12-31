@@ -77,6 +77,11 @@ What is on a card decides whether it is used (`content_of()`), from the names in
 The card's `Bios` is used when it holds a BIOS file, else its `Roms/bios` (ROCKNIX) or `MUOS/bios` (muOS); with none of
 them GAMES's own stays.
 
+Media another system scraped is read where it is and never written. `pp_media_places` (`src/core/listing.c`) lists the
+places beside the games; `pp_media_tree_places` lists ES-DE's tree, `ES-DE/downloaded_media` or `downloaded_media` at the
+top of the games' card, used after them. ES-DE's `gamelists/<system>/gamelist.xml` fills in the texts the folder's own
+`gamelist.xml` lacks. The worker looks for the tree once per card.
+
 Settings > General > 2nd SD card turns a card on and off (`pp_gc_use()`). That choice and the question's
 answer are kept in `PaperPlane/games-card.txt` on GAMES, by the volume's serial number and size (ext4: the first 32
 bits of its UUID). Before the first
@@ -106,8 +111,11 @@ home screen, the game lists, Settings with its tabs General, Appearance, Network
 submenus (Power management, Time & language), and the dialogs. Larger screens are modules in `src/features/`: Files
 (`files_screen.c`), Wi-Fi (`wifi_screen.c`), Bluetooth (`bt_screen.c`), File transfer (`xfer_screen.c`), Update
 (`update_screen.c`), Scraper (`scraper_screen.c`), RomM (`romm_screen.c`), RetroAchievements (`cheevos_screen.c`; all
-three sign in with `signin_form.c`), Tailscale and Syncthing (`netapps_screen.c`), Input test (`input_test.c`), Recent games (`switcher.c`)
-and the screensaver (`screensaver.c`).
+three sign in with `signin_form.c`), Tailscale and Syncthing (`netapps_screen.c`), Input test (`input_test.c`), Recent
+games (`switcher.c`),
+the game search (`search_screen.c`) and the screensaver (`screensaver.c`). The search finds in the lists the worker keeps
+in memory (`find_sync()` in `ui.c`) and reads nothing from the card but the folders in a system's folder, which it has
+the worker list as if they were opened.
 
 The layout (`src/core/layout.h`) is computed once from the screen size and the text size step when the display opens
 or either changes; screens read its regions and lay out nothing per frame. On the host, `pp_ui_layout_check()` checks
@@ -213,7 +221,8 @@ The key (`PS`) is the system's name in themes, settings and logs. The folder (`p
 in `Roms/`, `Saves/` and `States/`. Under `Roms/` the names of ES-DE's regional systems, knulli, muOS, NextUI and MinUI
 are read as well (`src/core/folders.c`); all of a system's folders are one list.
 
-The cores read their BIOS files from `Bios/` itself; Flycast VL also from `Bios/dc/`, where it keeps its own files.
+The cores read their BIOS files from `Bios/` itself; Flycast VL also from `Bios/dc/`, where it keeps its own files. The
+Amiga cores read `Bios/amiga/`, or `Bios/` while that folder has no files.
 
 PaperPlane 0.1.0 named the folders after the keys and read `Bios/<key>/` too. Those folders are renamed, and the BIOS
 files moved to `Bios/`, once after the update and only while Syncthing is off (`src/features/names_rename.h`); any left
@@ -227,6 +236,11 @@ A folder with a libretro core's name in a system's folder is left out of the lis
 Some systems have more than one emulator (`g_rows` in `src/core/emulators.c`): Settings > General > Emulators lists
 them, the first is the default. A game starts in the one chosen there (`src/features/emu_pick.h`), or in the first that
 takes its type of file; a state resumes in the one that wrote it.
+
+A core's options are in `PaperPlane/core-options.cfg` with all the others, unless its system's row or its emulator's has
+some: then in a file of its own, `core-options-<key>.cfg` or `core-options-<key>-<emulator>.cfg`, written with those the
+first time and RetroArch's from then on (`core_options_file()` in `src/core/main.c`). A line that must stay is put back at
+every launch (`pp_system_kept_option()`).
 
 In-game saves are in `Saves/<system>/`, one for all of a system's cores. States are in `States/<system>/<core>/`, by the
 core's own name, as no core loads another's. Up to 0.2.0 they were in `States/<system>/` itself, with one core for each
@@ -247,6 +261,9 @@ To add a system:
 6. Its lines and its BIOS files in `frontend/templates/games-readme.txt.in`, and `THIRD_PARTY.md`.
 7. The tests that name every system: `tests/tourlib.py`, `tests/test_menu.py`, `tests/make_test_roms.py`,
    `tests/smoke_cores.sh`; then the layout references ([testing.md](testing.md#layout-references)).
+
+An `.m3u` stands for its game: the disks it names, and a folder that holds nothing else, are left out of the lists, the
+counts and what is made from them (`src/core/listing.c`). Files shows them, and one that Recent games knows still starts.
 
 An arcade game's file is named after its set (`sf2.zip`), and its core finds it by that name only. Arcade and Neo Geo
 show the game's name instead, from the list that comes with the core (`src/core/setnames.h`, `PP_EXT_SETS` in their

@@ -38,7 +38,7 @@ extern char **environ;
 
 #define LAST_FILE "PaperPlane/games-card.txt"
 #define KEY_FILE "games_card_key" /* PaperPlane's ppsync reads it */
-#define WAIT_MS "1000" /* for a card the last start used, or one there before a sleep */
+#define WAIT_MS "1000" /* for a card the last start used, one there before a sleep, or one not ready yet */
 #define WAIT_STEP_US 5000
 #define BUSY_TRIES 25
 #define BUSY_STEP_US 20000
@@ -415,6 +415,11 @@ void pp_gc_ext4_read(const unsigned char s[1024], struct pp_gc_volume *v)
 /* 0, or -errno. size: the device's, or NULL. */
 static int read_at(const char *dev, unsigned at, unsigned char *s, size_t n, unsigned long long *size)
 {
+#ifdef PP_GC_FAKE
+	static int failed;
+	const char *early = getenv("PP_FAKE_GAMESCARD_EARLY"); /* so many reads fail first */
+	if (early && failed < atoi(early)) { failed++; return -ENXIO; }
+#endif
 	int fd = open(dev, O_RDONLY | O_CLOEXEC);
 	if (fd < 0) return -errno;
 	ssize_t got = pread(fd, s, n, (off_t)at);
@@ -934,14 +939,15 @@ static const char *use(const char *root, const char *dev, int empty_roms_too, st
 }
 
 /* No statvfs: the first one on a FAT volume reads its whole FAT. */
-static void report(const char *event, const char *result, const char *dev, unsigned waited, unsigned long long t0)
+static void report(const char *event, const char *result, const char *dev, unsigned waited, int read_errno,
+                   unsigned long long t0)
 {
 	char line[400], path[300];
 	const char *base = strrchr(dev, '/');
-	snprintf(line, sizeof line, "result=%s part=%s fs=%s dirty=%d size_mb=%llu waited_ms=%u ms=%llu", result,
+	snprintf(line, sizeof line, "result=%s part=%s fs=%s dirty=%d size_mb=%llu waited_ms=%u ms=%llu errno=%d", result,
 	         base ? base + 1 : dev,
 	         g.vol.fs == GC_FS_EXFAT ? "exfat" : g.vol.fs == GC_FS_FAT ? "fat" : g.vol.fs == GC_FS_EXT4 ? "ext4" : "none",
-	         g.vol.dirty, g.vol.bytes >> 20, waited, (unsigned long long)pp_now_ms() - t0);
+	         g.vol.dirty, g.vol.bytes >> 20, waited, (unsigned long long)pp_now_ms() - t0, read_errno);
 	pp_log_event(event, "%s", line);
 	snprintf(path, sizeof path, "%s/games_card", pp_env("PAPERPLANE_RUN", "/run/paperplane"));
 	FILE *f = fopen(path, "we");
@@ -984,24 +990,41 @@ static int volumes(struct part p[MAX_PARTS], unsigned long long *largest)
 	return 1;
 }
 
-/* The slot's card in use, when it has one for us; "used", or why not. dev: the volume it is about. */
-static const char *look(const char *root, const char *event, unsigned limit, int readable, char dev[320])
+/* A partition table with a partition in it, told from other sectors as the kernel does. */
+static int has_partitions(const char *dev)
+{
+	unsigned char s[512];
+	int any = 0;
+	if (read_at(dev, 0, s, sizeof s, NULL) != 0 || s[510] != 0x55 || s[511] != 0xAA) return 0;
+	for (const unsigned char *e = s + 446; e < s + 510; e += 16) {
+		if (e[0] & 0x7F) return 0;
+		any |= le32(e + 12) != 0;
+	}
+	return any;
+}
+
+/* The slot's card in use, when it has one for us; "used", or why not. dev: the volume it is about. limit: the wait for
+ * a card and its partitions to be readable. */
+static const char *look(const char *root, const char *event, unsigned limit, char dev[320])
 {
 	const unsigned long long t0 = pp_now_ms();
 	const char *why = NULL, *offer_why = NULL;
 	struct part part[MAX_PARTS + 1], *offer = NULL;
-	struct pp_gc_volume v;
 	struct content c;
 	unsigned long long largest;
 	unsigned waited = 0;
-	int looked, used = 0, off = 0, asks = 0, again = 0;
+	int n, looked, used = 0, off = 0, asks = 0, again = 0;
 	snprintf(dev, 320, "%s", slot_dev());
-	/* After a sleep the node of a card that has gone is still there for a moment: it cannot be read. */
-	while ((readable ? volume_of(dev, &v, NULL) != 0 : access(dev, F_OK) != 0) && (waited = (unsigned)(pp_now_ms() - t0)) < limit)
+	/* The kernel makes a new card's node before the card can be opened, and its partitions' nodes after that. After a
+	 * sleep the node of a card that has gone is still there for a moment: it cannot be read. */
+	for (;;) {
+		g.looked = node_of(dev);
+		n = volumes(part, &largest);
+		const int ready = n >= 0 && !(limit && !largest && has_partitions(dev));
+		if (ready || (waited = (unsigned)(pp_now_ms() - t0)) >= limit) break;
 		usleep(WAIT_STEP_US);
+	}
 	memset(&g.vol, 0, sizeof g.vol);
-	g.looked = node_of(dev);
-	const int n = volumes(part, &largest);
 	for (int i = 0; i < n && !off; i++) {
 		const int chosen = choice_of(&part[i].vol).use;
 		if (chosen < 0) continue;
@@ -1046,7 +1069,7 @@ static const char *look(const char *root, const char *event, unsigned limit, int
 	g.offered = offer ? offer->vol : (struct pp_gc_volume){ 0 };
 	atomic_store(&g_offer, offer != NULL);
 	atomic_store(&g_asks, offer && !used && asks);
-	report(event, used ? "used" : why, dev, waited, t0);
+	report(event, used ? "used" : why, dev, waited, n < 0 ? -n : 0, t0);
 	return used ? "used" : why;
 }
 
@@ -1066,7 +1089,7 @@ int pp_gc_start(const char *root, struct pp_gc_news *news)
 	open_folders(root); /* what a menu that crashed left */
 	while (card_unmount(1) == 0) { }
 #endif
-	const char *result = look(root, "games_card", wait_limit(), 0, dev);
+	const char *result = look(root, "games_card", wait_limit(), dev);
 	if (!g.in_use) open_folders(root);
 	news->change = g.in_use ? GC_C_CARD : GC_C_NONE;
 	news->notice = notice_of(result, 0);
@@ -1086,7 +1109,7 @@ void pp_gc_settle(const char *root, struct pp_gc_news *news)
 	if (had && !parked) let_go(root, 1);
 	if (had) tell(0);
 	g.parked = g.again = g.read_only = 0;
-	const char *result = look(root, "games_card_settle", parked ? wait_limit() : 0, parked, dev);
+	const char *result = look(root, "games_card_settle", parked ? wait_limit() : 0, dev);
 	const int same = had && g.in_use && same_volume(&was, &g.vol);
 	if (!g.in_use) open_folders(root);
 	news->change = !had && !g.in_use ? GC_C_NONE : !same ? GC_C_CARD
@@ -1109,7 +1132,7 @@ void pp_gc_use(const char *root, int on, struct pp_gc_news *news)
 	choose(root, c);
 	if (on == g.in_use || !same_node(&now, &g.looked)) return; /* one that has gone is settled as any other */
 	if (on) {
-		const char *result = look(root, "games_card_on", 0, 0, dev);
+		const char *result = look(root, "games_card_on", 0, dev);
 		if (!g.in_use) {
 			open_folders(root);
 			c = choice_of(&v);

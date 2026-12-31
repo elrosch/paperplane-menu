@@ -29,6 +29,7 @@ import icons  # noqa: E402  (the menu's own icons)
 SYSTEMS = [("GBA", "gba"), ("GBC", "gbc"), ("GB", "gb"), ("SGB", "sgb"), ("NES", "nes"), ("SNES", "snes"), ("N64", "n64"),
            ("MD", "megadrive"), ("SMS", "mastersystem"), ("GG", "gamegear"), ("SG1000", "sg-1000"), ("SEGACD", "segacd"),
            ("32X", "sega32x"), ("DC", "dreamcast"), ("PS", "psx"), ("PSP", "psp"), ("PCE", "pcengine"),
+           ("AMIGA", "amiga"), ("NDS", "nds"),
            ("ARCADE", "arcade"), ("NEOGEO", "neogeo"), ("NGP", "ngp"), ("NGPC", "ngpc"), ("WSC", "wonderswancolor"),
            ("WS", "wonderswan"), ("SUPA", "supervision"), ("A2600", "atari2600"), ("LYNX", "atarilynx"), ("PKM", "pokemini"),
            ("PICO8", "pico8"), ("PORTS", "ports")]

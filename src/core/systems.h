@@ -20,8 +20,8 @@ struct pp_system {
 	 * PP_SYS_F_GPU_TOP: the GPU at its top clock while one of its games runs (kernel_mainline.h pp_gpu_game_top).
 	 * PP_SYS_F_GAME_CARDS: Dreamcast's memory cards, one set per game in the save folder (systems.c PP_DC_CARDS, the
 	 * line its options file keeps: pp_system_kept_option).
-	 * PP_SYS_F_SLOW_START: its games take a second or more to start (Nintendo 64, Dreamcast, PSP, Arcade, Neo Geo): the launch's Starting
-	 * screen fades in with the fade to black, not a second after the key (main.c run_game). A row without any has 0.
+	 * PP_SYS_F_SLOW_START: its games may take a second or more to start: the launch's Starting screen fades in with the
+	 * fade to black, not a second after the key (main.c run_game). A row without any has 0.
 	 * PP_SYS_F_NO_CHEEVOS: its core has no RetroAchievements (src/features/cheevos.h).
 	 * PP_SYS_F_STICK: its games may read a left stick, so the D-pad can be one (main.c dpad_*); in any other system the
 	 * hotkey does nothing, or a slip would leave a game without its D-pad.
@@ -44,10 +44,10 @@ struct pp_system {
  * and tests. Both lists name the same systems, Ports (PortMaster's games, ports.h) last; Nintendo 64, Dreamcast and PSP
  * use cores built for each chip (PaperPlane's libretro-* packages). A setting can still differ per chip (systems.c). */
 #define PP_SYSTEMS_RK3326(X) X(GBA) X(GBC) X(GB) X(SGB) X(NES) X(SNES) X(N64) X(MD) X(SMS) X(GG) X(SG1000) \
-	X(SEGACD) X(32X) X(DC) X(PS) X(PSP) X(PCE) X(ARCADE) X(NEOGEO) X(NGP) X(NGPC) X(WSC) X(WS) \
+	X(SEGACD) X(32X) X(DC) X(PS) X(PSP) X(PCE) X(AMIGA) X(NDS) X(ARCADE) X(NEOGEO) X(NGP) X(NGPC) X(WSC) X(WS) \
 	X(SUPA) X(A2600) X(LYNX) X(PKM) X(PICO8) X(PORTS)
 #define PP_SYSTEMS_H700(X) X(GBA) X(GBC) X(GB) X(SGB) X(NES) X(SNES) X(N64) X(MD) X(SMS) X(GG) X(SG1000) \
-	X(SEGACD) X(32X) X(DC) X(PS) X(PSP) X(PCE) X(ARCADE) X(NEOGEO) X(NGP) X(NGPC) X(WSC) X(WS) \
+	X(SEGACD) X(32X) X(DC) X(PS) X(PSP) X(PCE) X(AMIGA) X(NDS) X(ARCADE) X(NEOGEO) X(NGP) X(NGPC) X(WSC) X(WS) \
 	X(SUPA) X(A2600) X(LYNX) X(PKM) X(PICO8) X(PORTS)
 
 /* One pp-menu for every chip: the binary has one list, so the chips' lists must be the same
@@ -71,14 +71,19 @@ const char *pp_system_ra_settings(const struct pp_system *sys);
 /* RetroArch's system folder for this system's games, or NULL: the BIOS folder (saves_layout.h pp_bios_dir). systems.c. */
 const char *pp_system_dir(const struct pp_system *sys);
 
+/* This system's folder in Bios, or NULL: its files are in Bios itself. The Amiga: several Kickstarts, and what PUAE writes
+ * beside them. systems.c. */
+const char *pp_system_bios_folder(const struct pp_system *sys);
+
 /* 1 when RetroArch's save folder for this system's games is GAMES/Saves itself rather than Saves/<folder>/
  * (saves_layout.h): PSP, whose core keeps its memory stick there. systems.c. */
 int pp_system_saves_at_root(const struct pp_system *sys);
 
-/* A line of core_options this system's options file must always have, or NULL: added to a file written before it,
+/* A line the options file of core, one of this system's, must always have, or NULL: added to a file written before it,
  * and put back when RetroArch has changed it (main.c core_options_file, saves_layout.h pp_options_keep). Dreamcast:
- * its memory cards per game in its save folder (systems.c PP_DC_CARDS). systems.c. */
-const char *pp_system_kept_option(const struct pp_system *sys);
+ * its memory cards per game in its save folder (systems.c PP_DC_CARDS). Nintendo DS: the shape its two screens are laid
+ * out for, by the screen's size w x h, which another device or a TV changes. systems.c. */
+const char *pp_system_kept_option(const struct pp_system *sys, const char *core, int w, int h);
 
 #define PP_MAX_SYSTEMS 32
 

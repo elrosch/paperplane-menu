@@ -355,10 +355,10 @@ static void job_begin(void)
 	fclose(f);
 }
 
-int pp_scr_start(const char *lang)
+int pp_scr_start(const char *lang, const char *top)
 {
 	if (g_run > 0) return -1;
-	char *argv[] = { (char *)bin(), "start", "--lang", (char *)lang, NULL };
+	char *argv[] = { (char *)bin(), "start", "--lang", (char *)lang, "--top", (char *)top, NULL };
 	char st[700];
 	snprintf(st, sizeof st, "%s/state", run_dir());
 	unlink(st); /* the last run's: the new one writes its own at once */

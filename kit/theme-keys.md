@@ -326,6 +326,8 @@ The system keys `<SYS>`, `<KEY>`, `<SYSTEM>` and `<ENTRY>` take, each system's n
 | `PS` | PS1 | `psx` |
 | `PSP` | PSP | `psp` |
 | `PCE` | PC Engine | `pcengine` |
+| `AMIGA` | Amiga | `amiga` |
+| `NDS` | Nintendo DS | `nds` |
 | `ARCADE` | Arcade | `arcade` |
 | `NEOGEO` | Neo Geo | `neogeo` |
 | `NGP` | Neo Geo Pocket | `ngp` |

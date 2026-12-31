@@ -363,7 +363,7 @@ static int start(void)
 	c.set_changed = 1;
 	save();
 	const char *lang = pp_langs[pp_lang_current()].code;
-	if (pp_scr_start(lang)) return SSC_KEEP;
+	if (pp_scr_start(lang, pp_games_top())) return SSC_KEEP;
 	memset(&c.st, 0, sizeof c.st);
 	c.st.run = SCR_RUN_PREPARING;
 	c.page = PG_PROGRESS;

@@ -148,6 +148,8 @@ static const struct own_saves {
 	{ "pokemini_libretro.so", "", { ".eep" }, 1 },
 	{ "handy_libretro.so", "", { ".eeprom" }, 0 },
 	{ "fbneo_libretro.so", "fbneo/", { ".memcard" }, 0 },
+	/* The Amiga's emulators, whichever wrote it. A disk's file has the disk's name: an .m3u game's is not found. */
+	{ "puae2021_libretro.so", "", { ".nvr", "_save.adf.gz", ".disks", ".hdsaves" }, 0 },
 	{ "flycastvl_libretro.so", "", { ".A1.bin", ".A2.bin", ".B1.bin", ".B2.bin", ".C1.bin", ".C2.bin", ".D1.bin", ".D2.bin" }, 0 },
 };
 
@@ -161,7 +163,7 @@ static const struct own_saves *own_of(const struct pp_system *sys)
 const char *pp_sn_core_end(const struct pp_system *sys, int *in_zip)
 {
 	const struct own_saves *own = own_of(sys);
-	if (!own || own->ends[1] || own->folder[0]) return NULL;
+	if (!own || (own->ends[1] && strcmp(sys->key, "AMIGA")) || own->folder[0]) return NULL;
 	*in_zip = own->in_zip;
 	return own->ends[0];
 }

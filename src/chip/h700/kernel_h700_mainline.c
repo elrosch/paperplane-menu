@@ -127,12 +127,17 @@ long pp_backlight_power_read(void) { return bl_read("bl_power"); }
 static int g_volume_level = -1;
 static int g_muted; /* the mute switch is on (platform.h pp_mute_switch) */
 
-/* Level 0 mute (raw 0, the TLV's mute), 1..20 = raw 12..31 = -28.5..0 dB. */
+/* 1.5 dB steps at the top, larger ones below 11 so that level 1 is quiet enough: -54 dB. */
 int pp_h700_lineout_raw(int level)
 {
-	if (level <= 0) return 0;
-	if (level > 20) level = 20;
-	return 11 + level;
+	static const unsigned char raw[21] = { 0, 2, 2, 3, 6, 9, 12, 14, 16, 18, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31 };
+	return raw[level < 0 ? 0 : level > 20 ? 20 : level];
+}
+
+/* Line Out goes no lower than -43.5 dB: the DAC does the rest of levels 1 and 2. */
+int pp_h700_dac_raw(int level)
+{
+	return level == 1 ? 54 : level == 2 ? 59 : 63;
 }
 
 /* 1.5 dB a level down from 0 dB, in the DAC's steps of 1.16 dB. */
@@ -766,7 +771,7 @@ static void spk_setup(int fd)
 }
 
 /* After the first frame (worker.c hardware_setup), and again after every wake: the controls
- * logged once, before any write; then Line Out's switch on, the DAC at 0 dB, and the DAC into the
+ * logged once, before any write; then Line Out's switch on, the DAC at the level's volume, and the DAC into the
  * mixers (DAC Playback Switch) last, so the path is complete only once the levels are set; then
  * Speaker Switch from the headphone jack. No stream is open here, so DAPM powers nothing
  * (kernel_h700_mainline.h); the level and any sound come after. Test mode: the controls once more
@@ -786,7 +791,7 @@ int pp_h700_audio_setup(void)
 	}
 	const int a133p = pp_on_a133p();
 	int sw = ctl_write(fd, C_LINE_SW, !a133p);
-	int dac = a133p ? 0 : ctl_write(fd, C_DAC_VOL, 63); /* the A133P's is its level */
+	int dac = a133p ? 0 : ctl_write(fd, C_DAC_VOL, pp_h700_dac_raw(__atomic_load_n(&g_volume_level, __ATOMIC_RELAXED))); /* the A133P's is its level */
 	int route = ctl_write(fd, C_DAC_SW, 1);
 	if (pp_testlog || sw || dac || route) /* a failure always */
 		pp_log_event("audio_setup", "line_out_switch_rc=%d dac_volume_rc=%d dac_switch_rc=%d", sw, dac, route);
@@ -805,7 +810,7 @@ int pp_h700_audio_setup(void)
 	return 0;
 }
 
-/* Kept, and written to Line Out once pp_audio_setup has run (before that, the worker writes it
+/* Kept, and written to Line Out and the DAC once pp_audio_setup has run (before that, the worker writes it
  * right after the setup). volume_set lines: every write in test mode, a failed one always. */
 int pp_h700_volume_set(int level)
 {
@@ -815,12 +820,14 @@ int pp_h700_volume_set(int level)
 #ifndef PP_HOST
 	pthread_mutex_lock(&g_snd_lock);
 	if (g_snd_ready) {
-		const int heard = __atomic_load_n(&g_muted, __ATOMIC_RELAXED) ? 0 : level;
-		int raw = pp_on_a133p() ? pp_a133p_dac_raw(heard) : pp_h700_lineout_raw(heard);
+		const int heard = __atomic_load_n(&g_muted, __ATOMIC_RELAXED) ? 0 : level, a133p = pp_on_a133p();
+		int raw = a133p ? 0 : pp_h700_lineout_raw(heard), dac = a133p ? pp_a133p_dac_raw(heard) : pp_h700_dac_raw(heard);
 		int fd = open(PP_SND_CTL, O_RDWR | O_CLOEXEC);
-		int rc = fd < 0 ? -errno : ctl_write(fd, pp_on_a133p() ? C_DAC_VOL : C_LINE_VOL, raw);
+		int rc = fd < 0 ? -errno : a133p ? 0 : ctl_write(fd, C_LINE_VOL, raw);
+		int dac_rc = fd < 0 ? rc : ctl_write(fd, C_DAC_VOL, dac);
 		if (fd >= 0) close(fd);
-		if (pp_hwtest || rc) pp_log_event("volume_set", "level=%d raw=%d rc=%d", level, raw, rc);
+		if (pp_hwtest || rc || dac_rc)
+			pp_log_event("volume_set", "level=%d raw=%d rc=%d dac=%d dac_rc=%d", level, raw, rc, dac, dac_rc);
 		const char *why = g_written_level < 0 ? "first" : level != g_written_level ? "volume" : NULL;
 		g_written_level = level;
 		if (pp_hwtest && why) tone_request(why, level);

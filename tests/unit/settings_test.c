@@ -711,7 +711,8 @@ void test_settings_emulators(void)
 			CHECK_EQ(pp_setting_choice(&s, id), i);
 			pp_setting_value(&s, id, v, sizeof v); CHECK_STR(v, e->name);
 			int len = pp_settings_format(&s, buf, sizeof buf);
-			snprintf(line, sizeof line, "\n%s_emulator=%s\n", !strcmp(system, "GBA") ? "gba" : !strcmp(system, "PSP") ? "psp" : "snes", e->word);
+			static const char *const lower[] = { "gba", "snes", "n64", "psp", "amiga", "nds" };
+			snprintf(line, sizeof line, "\n%s_emulator=%s\n", lower[k], e->word);
 			CHECK(len > 0 && strstr(buf, line));
 			pp_settings_defaults(&t);
 			pp_settings_parse(&t, buf, (size_t)len);
@@ -728,9 +729,9 @@ void test_settings_emulators(void)
 	}
 	CHECK_STR(pp_settings_emulator(&s, "SGB"), "");
 	parse(&s, "psp_emulator=retroarch\n"); /* every file of a version from before has the line */
-	pp_setting_value(&s, SET_EMULATOR + 2, v, sizeof v); CHECK_STR(v, "PPSSPP (RetroArch)");
+	pp_setting_value(&s, SET_EMULATOR + 3, v, sizeof v); CHECK_STR(v, "PPSSPP (RetroArch)");
 	parse(&s, "psp_emulator=standalone\n");
-	pp_setting_value(&s, SET_EMULATOR + 2, v, sizeof v); CHECK_STR(v, "PPSSPP");
+	pp_setting_value(&s, SET_EMULATOR + 3, v, sizeof v); CHECK_STR(v, "PPSSPP");
 	/* A word of another version's: the default, and it stays in the file. Not a word: left as it was. */
 	parse(&s, "gba_emulator=newcore-2\nsnes_emulator=arqsnes\nsnes_emulator=\nsnes_emulator=a b\nsnes_emulator=waytoolongtobeaword\n");
 	pp_setting_value(&s, SET_EMULATOR, v, sizeof v); CHECK_STR(v, "mGBA");
@@ -743,8 +744,8 @@ void test_settings_emulators(void)
 	pp_setting_value(&s, SET_EMULATOR + 1, v, sizeof v); CHECK_STR(v, "arqSNES");
 	CHECK(pp_setting_step(&s, SET_EMULATOR + 1, 1));
 	CHECK_STR(pp_settings_emulator(&s, "SNES"), "snes9x");
-	CHECK_EQ(pp_setting_choices(&s, SET_EMULATOR + 2), 1);
-	pp_setting_value(&s, SET_EMULATOR + 2, v, sizeof v); CHECK_STR(v, "PPSSPP (RetroArch)");
+	CHECK_EQ(pp_setting_choices(&s, SET_EMULATOR + 3), 1);
+	pp_setting_value(&s, SET_EMULATOR + 3, v, sizeof v); CHECK_STR(v, "PPSSPP (RetroArch)");
 	CHECK_STR(pp_settings_emulator(&s, "PSP"), "standalone"); /* kept for an image with it */
 	pp_emu_look(every_one);
 }
@@ -962,6 +963,32 @@ void test_settings_tap_to_power(void)
 	CHECK(!pp_setting_locked(&s, SET_TAP_TO_POWER));
 }
 
+/* Settings > Hotkeys > Search games: X, Select, Off, round; a line in the file only once it is not X. */
+void test_settings_search_button(void)
+{
+	struct pp_settings s, t;
+	char buf[1024], v[32];
+	pp_settings_defaults(&s);
+	CHECK_EQ(s.search_button, SEARCH_X);
+	CHECK_STR(pp_setting_label(SET_SEARCH_BUTTON), "Search games");
+	pp_setting_value(&s, SET_SEARCH_BUTTON, v, sizeof v); CHECK_STR(v, "X");
+	CHECK(pp_settings_format(&s, buf, sizeof buf) > 0 && !strstr(buf, "search_button"));
+	CHECK(pp_setting_step(&s, SET_SEARCH_BUTTON, 1)); CHECK_EQ(s.search_button, SEARCH_SELECT);
+	pp_setting_value(&s, SET_SEARCH_BUTTON, v, sizeof v); CHECK_STR(v, "Select");
+	CHECK(pp_settings_format(&s, buf, sizeof buf) > 0 && strstr(buf, "\nsearch_button=select\n"));
+	CHECK(pp_setting_step(&s, SET_SEARCH_BUTTON, 1)); CHECK_EQ(s.search_button, SEARCH_OFF);
+	pp_setting_value(&s, SET_SEARCH_BUTTON, v, sizeof v); CHECK_STR(v, "Off");
+	int n = pp_settings_format(&s, buf, sizeof buf);
+	CHECK(n > 0 && strstr(buf, "\nsearch_button=off\n"));
+	pp_settings_defaults(&t);
+	pp_settings_parse(&t, buf, (size_t)n);
+	CHECK(!memcmp(&s, &t, sizeof s));
+	parse(&s, "search_button=l3\n"); CHECK_EQ(s.search_button, SEARCH_OFF); /* not a value: left as it was */
+	parse(&s, "search_button=x\n"); CHECK_EQ(s.search_button, SEARCH_X);
+	CHECK(pp_setting_step(&s, SET_SEARCH_BUTTON, -1)); CHECK_EQ(s.search_button, SEARCH_OFF);
+	CHECK(pp_setting_step(&s, SET_SEARCH_BUTTON, 1)); CHECK_EQ(s.search_button, SEARCH_X);
+}
+
 /* A setting's choices (the list A opens): from each, Right goes to the next and Left to the one before, by the value
  * shown; the lists that stop at their ends do. On and Off and the numbers have none. */
 void test_settings_choices(void)
@@ -1098,7 +1125,9 @@ void test_settings_picture(void)
 	gp_choose(GP_MIX_TITLE, some, out, sizeof out); CHECK_STR(out, "\x1f" "title\x1f/\x1f");
 	gp_choose(GP_MIX_SHOT_LOGO, some, out, sizeof out); CHECK_STR(out, "\x1f/\x1f\x1f" "logo");
 	for (int i = GP_MIX_SHOT; i < GP_COUNT; i++) { gp_choose(i, art, out, sizeof out); CHECK_STR(out, ""); }
-	CHECK_EQ(gp_dirs(GP_BOXART), MD_ART_DIRS); CHECK_EQ(gp_dirs(GP_LOGO), MD_LOGOS); CHECK_EQ(gp_dirs(-1), MD_ART_DIRS);
-	CHECK_EQ(gp_dirs(GP_MIX_SHOT), MD_SHOTS | MD_BOX3D | MD_LOGOS); CHECK_EQ(gp_dirs(GP_MIX_TITLE), MD_TITLES | MD_BOX3D);
+	CHECK_EQ(gp_dirs(GP_BOXART), MD_BOXART | MD_MEDIA | MD_PORT_DIRS | MD_ES_IMAGES | MD_IMGS | MD_T_COVERS); CHECK_EQ(gp_dirs(-1), gp_dirs(GP_BOXART));
+	CHECK_EQ(gp_dirs(GP_BOX3D), MD_BOX3D | MD_T_3DBOXES); CHECK_EQ(gp_dirs(GP_LOGO), MD_LOGOS | MD_ES_IMAGES | MD_T_MARQUEES);
+	CHECK_EQ(gp_dirs(GP_MIX_SHOT), MD_SHOTS | MD_BOX3D | MD_LOGOS | MD_ES_IMAGES | MD_T_SHOTS | MD_T_3DBOXES | MD_T_MARQUEES);
+	CHECK_EQ(gp_dirs(GP_MIX_TITLE), MD_TITLES | MD_BOX3D | MD_ES_IMAGES | MD_T_TITLES | MD_T_3DBOXES);
 	gp_choose(GP_MIX_SHOT, all, out, 8); CHECK_STR(out, "");
 }

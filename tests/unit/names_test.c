@@ -25,7 +25,7 @@ static void list(const char *sub, struct pp_listing *l, struct pp_names_save **w
 	snprintf(dir, sizeof dir, "%s/Roms/GBA%s%s", g_dir, *sub ? "/" : "", sub);
 	CHECK(pp_list_dir(dir, g_exts, l, NULL, NULL) == 0);
 	const char *one = dir;
-	*w = pp_names_list(g_dir, pp_folder_system("GBA", 3), &one, 1, l);
+	*w = pp_names_list(g_dir, "", pp_folder_system("GBA", 3), &one, 1, l);
 }
 
 /* ... shows want, with an index made for it or not. */
@@ -140,7 +140,7 @@ void test_names_folders(void)
 	puts_("Roms/Game Boy (GB)/gamelist.xml", "<gameList>" GAME("a.gb", "Apple") GAME("b.gb", "Not this one") "</gameList>");
 	for (int i = 0; i < 2; i++) { /* both made, then both read */
 		CHECK_EQ(pp_list_dirs(paths, 2, gb->exts, &l, NULL, NULL), 0);
-		w = pp_names_list(g_dir, gb, paths, 2, &l);
+		w = pp_names_list(g_dir, "", gb, paths, 2, &l);
 		CHECK((w != NULL) == !i);
 		CHECK_STR(titles(&l), "Apple\nb\nZebra\n");
 		CHECK_EQ(l.items[0].src, 1);
@@ -155,7 +155,8 @@ void test_names_folders(void)
 	static const uint32_t at[4][2] = { { 0, 7 }, { 21, 28 }, { 42, 48 }, { 59, 65 } };
 	struct gamelist g;
 	struct ppi_table t;
-	const struct ppi_stamp st = { 1, 2, 3 };
+	const struct gamelist nothing = { 0 };
+	const struct ppi_stamp st = { { 1, 2, 3 }, { 0, 0, 0 } };
 	static const char xml[] = "<gameList>" GAME("a2.zip", "Quest") GAME("a1.zip", "Quest") GAME("c.zip", "Aah") "</gameList>";
 	size_t len;
 	l = (struct pp_listing){ .items = calloc(4, sizeof *l.items), .count = 4, .pool = malloc(sizeof pool) };
@@ -169,7 +170,7 @@ void test_names_folders(void)
 		l.items[i].place = i + 1;
 	}
 	CHECK_EQ(gl_parse(&g, xml, sizeof xml - 1), 0);
-	uint8_t *b = ppi_make(&g, &st, &len);
+	uint8_t *b = ppi_make(&g, &nothing, &st, &len);
 	CHECK(b && ppi_parse(b, len, len, &t) == 0);
 	const struct pp_names_src src = { &t, "" };
 	CHECK_EQ(pp_names_apply(&l, &src, 1), 3);
@@ -200,7 +201,7 @@ void test_names_old_folder(void)
 	puts_("Roms/MD/gamelist.xml", "<gameList>" GAME("a.md", "Apple") GAME("b.md", "Not this one") "</gameList>");
 	for (int i = 0; i < 3; i++) { /* made, then read */
 		CHECK_EQ(pp_list_dirs(paths, 2, md->exts, &l, NULL, NULL), 0);
-		w = pp_names_list(g_dir, md, paths, 2, &l);
+		w = pp_names_list(g_dir, "", md, paths, 2, &l);
 		CHECK((w != NULL) == !i);
 		CHECK_STR(titles(&l), "Apple\nb\nZebra\n");
 		CHECK_EQ(l.items[0].src, 1);
@@ -208,6 +209,49 @@ void test_names_old_folder(void)
 		pp_names_save(w);
 		pp_listing_free(&l);
 	}
+	CHECK_EQ(system(cmd), 0);
+}
+
+/* Another system's gamelists, kept apart from the games: each folder has the one of its name, and their games' names are its. */
+void test_names_media_tree(void)
+{
+	struct pp_listing l;
+	struct pp_names_save *w;
+	char cmd[1200], dir[2][500], texts[500];
+	const char *paths[2] = { dir[0], dir[1] };
+	const struct pp_system *gb = pp_folder_system("gb", 2);
+	snprintf(cmd, sizeof cmd, "rm -rf '%s/Roms/gb' '%s/Roms/gbh' '%s/texts' '%s/PaperPlane/Cache/Info'", g_dir, g_dir, g_dir, g_dir);
+	CHECK_EQ(system(cmd), 0);
+	snprintf(dir[0], sizeof dir[0], "%s/Roms/gb", g_dir);
+	snprintf(dir[1], sizeof dir[1], "%s/Roms/gbh", g_dir);
+	snprintf(texts, sizeof texts, "%s/texts", g_dir);
+	puts_("Roms/gb/a.gb", "x");
+	puts_("Roms/gb/b.gb", "x");
+	puts_("Roms/gb/Sub/c.gb", "x");
+	puts_("Roms/gbh/a.gb", "x");
+	puts_("Roms/gb/gamelist.xml", "<gameList>" GAME("a.gb", "Zebra") "</gameList>");
+	puts_("texts/gb/gamelist.xml", "<gameList>" GAME("a.gb", "Not this one") GAME("Sub/c.gb", "Cat") "</gameList>");
+	for (int i = 0; i < 2; i++) { /* made, then read */
+		CHECK_EQ(pp_list_dirs(paths, 2, gb->exts, &l, NULL, NULL), 0);
+		CHECK_EQ(l.gamelist, 1);
+		w = pp_names_list(g_dir, texts, gb, paths, 2, &l);
+		CHECK((w != NULL) == !i);
+		CHECK_STR(titles(&l), "Sub\na\nb\nZebra\n");
+		CHECK_EQ(l.gamelist, 1);
+		pp_names_save(w);
+		pp_listing_free(&l);
+	}
+	puts_("texts/gbh/gamelist.xml", "<gameList>" GAME("a.gb", "Apple") "</gameList>");
+	CHECK_EQ(pp_list_dirs(paths, 2, gb->exts, &l, NULL, NULL), 0);
+	pp_names_save(pp_names_list(g_dir, texts, gb, paths, 2, &l));
+	CHECK_STR(titles(&l), "Sub\nApple\nb\nZebra\n");
+	CHECK_EQ(l.gamelist, 3);
+	pp_listing_free(&l);
+	snprintf(dir[0], sizeof dir[0], "%s/Roms/gb/Sub", g_dir);
+	CHECK_EQ(pp_list_dirs(paths, 1, gb->exts, &l, NULL, NULL), 0);
+	pp_names_save(pp_names_list(g_dir, texts, gb, paths, 1, &l));
+	CHECK_STR(titles(&l), "Cat\n");
+	pp_listing_free(&l);
 	CHECK_EQ(system(cmd), 0);
 }
 

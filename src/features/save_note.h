@@ -7,7 +7,7 @@
  * state's file stays until the game's next exit writes a new one.
  *
  * A game's saves, by its file's name in its system's save folder: RetroArch's .srm, the file its core writes itself (Neo
- * Geo Pocket, Pokemon Mini, Atari Lynx, a Neo Geo memory card of its own), Dreamcast's cards, PSP's save folders by the
+ * Geo Pocket, Pokemon Mini, Atari Lynx, Amiga, a Neo Geo memory card of its own), Dreamcast's cards, PSP's save folders by the
  * disc's id. Left out, as they change without the player saving or belong to many games: the .rtc clock, high scores and
  * NVRAM, PICO-8's cartdata, a memory card games share.
  *
@@ -57,7 +57,7 @@ const char *pp_sn_newer(const struct pp_save_note *n, const char *root, const st
 long long pp_sn_newest(const char *dir, const struct pp_system *sys, const char *rom);
 /* 1 when rom has a save in dir, an empty file too. */
 int pp_sn_there(const char *dir, const struct pp_system *sys, const char *rom);
-/* The end of the one file sys's core writes itself in place of a .srm (".ngf"), or NULL. *in_zip: a zipped game's is
+/* The end of the one file sys's core writes itself in place of a .srm (".ngf"; for the Amiga a CD game's), or NULL. *in_zip: a zipped game's is
  * named <zip>#<the file in it><end>. */
 const char *pp_sn_core_end(const struct pp_system *sys, int *in_zip);
 

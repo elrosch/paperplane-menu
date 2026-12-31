@@ -127,11 +127,15 @@ grep -E 'PPSSPP v?1\.|Module PPTEST|Using .* backend|Core system files' $W/log.t
 # this repository does not carry, so it runs the GBA test program: the core loads and runs.
 # The SGB model option is not exercised here.
 run_one mgba_libretro.so test.gba
-# The other cores Settings offers for GBA and SNES (src/core/emulators.c).
+# The Amiga without a Kickstart: PUAE has one of its own.
+run_one puae2021_libretro.so test.adf
+run_one dsperate_libretro.so test.nds
+# The other cores Settings offers (src/core/emulators.c). Mupen64Plus-Next is not here: it needs a GPU.
 run_one arq_gba_libretro.so test.gba
 run_one arq_gba_libretro.so zipped.zip
 run_one arq_snes_libretro.so test.sfc
 run_one mednafen_supafaust_libretro.so test.sfc
+run_one arq_nds_libretro.so test.nds
 # Mega-CD needs a BIOS from the user. Without one the core must not crash: it either refuses
 # (rc 1) or keeps running until stopped (124).
 timeout 6 $RA --config $W/cfg --appendconfig "$W/runtime|$W/append" -L "$CORES/picodrive_libretro.so" "$W/roms/test.cue" >$W/scd.log 2>&1
@@ -139,6 +143,12 @@ rc=$?
 echo "picodrive_libretro.so test.cue (no BIOS) rc=$rc"
 [ "$rc" = 1 ] || [ "$rc" = 124 ] || { fail=1; tail -8 $W/scd.log; }
 grep -iE 'bios|cd' $W/scd.log | head -3
+# arqM68K without a Kickstart, likewise.
+timeout 6 $RA --verbose --config $W/cfg --appendconfig "$W/runtime|$W/append" -L "$CORES/arq_m68k_libretro.so" "$W/roms/test.adf" >$W/m68k.log 2>&1
+rc=$?
+echo "arq_m68k_libretro.so test.adf (no Kickstart) rc=$rc"
+[ "$rc" = 1 ] || { fail=1; tail -8 $W/m68k.log; }
+grep -q "Kickstart 1.3 (kick34005.A500) isn't in the system folder" $W/m68k.log || { echo "FAIL no word of the missing Kickstart"; fail=1; }
 ls -la $W/saves | tail -3
 ls -la $W/core-options.cfg 2>&1
 touch $W/check; find / -xdev -newer $W/cfg -type f -not -path '/tmp/*' -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -10

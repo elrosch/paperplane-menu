@@ -9,8 +9,8 @@ pictures were generated with an AI image model (OpenAI's, through the Codex CLI)
 and cabinets as references for their shapes only; the console top and the slot from text prompts alone. All were then
 cleaned up, measured and finished by script (cut-out edges, label areas, grain, the coloured parts drawn by script). No
 logos, trademarks, brand or console names, characters or label art. Each system's colour is applied by the theme
-converter (frame.<SYS>.tint), as are the cabinet's (frame.ARCADE.sides.colours). Videogame system designs are the
-property of their respective owners.
+converter (frame.<SYS>.tint) or is in its picture already; the converter colours the cabinet too
+(frame.ARCADE.sides.colours). Videogame system designs are the property of their respective owners.
 
 What is here: the pictures scaled to each screen size and stored in PaperPlane's own formats, one pack per screen
 size (<W>x<H>.pack).

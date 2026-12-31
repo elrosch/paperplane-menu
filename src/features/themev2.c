@@ -378,6 +378,10 @@ int thm_home_check(const struct pp_thm *t, int w, int h, int large, const struct
 			RULE(hw <= max, "the help does not fit the screen");
 			if (hw > widest) widest = hw;
 		}
+		for (int i = 0; i < x->nrhints; i++) {
+			const int hw = m->help_width(m->u, x->rhints[i], max);
+			if (hw <= max && hw > widest) widest = hw;
+		}
 		thm_place(t, TI_HOME_HELP, large, widest, m->height(m->u, TR_HOME_HELP), &box[n]);
 		item[n++] = TI_HOME_HELP;
 	}
@@ -405,6 +409,7 @@ int thm_home_check(const struct pp_thm *t, int w, int h, int large, const struct
 		for (int i = 0; i < x->nclocks; i++) RULE(m->covers(m->u, clock_role, x->clocks[i]), "the clock has a character its atlas lacks");
 		for (int i = 0; i < x->nosd; i++) RULE(m->covers(m->u, clock_role, x->osd[i]), "the clock has a character its atlas lacks");
 		for (int i = 0; i < x->nhints; i++) RULE(m->covers(m->u, TR_HOME_HELP, x->hints[i]), "the help has a character its atlas lacks");
+		for (int i = 0; i < x->nrhints; i++) RULE(m->covers(m->u, TR_HOME_HELP, x->rhints[i]), "the help has a character its atlas lacks");
 		for (int i = 0; i < x->ntitles; i++) {
 			const char *name = rowv ? cased(V(THM_FONT_CASE + TR_HOME_NAME) == THM_CASE_UPPER, x->titles[i], up, sizeof up) : x->titles[i];
 			RULE(m->covers(m->u, TR_HOME_NAME, name) && (rowv || m->covers(m->u, TR_HOME_INFO, name)), "a name has a character its atlas lacks");

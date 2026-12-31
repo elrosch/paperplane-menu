@@ -242,7 +242,7 @@ folder holds `art/bg/plain.png`, `art/bg/gba.png`, `art/bg/snes.png`, `art/icons
 
 A face (`fonts/ChangaOne-Italic.ttf`), a background for every system found by its ES-DE name, an icon for every
 system, the Shelf with one tinted cartridge frame for all systems, and moved text on the systems page and the Shelf.
-Its folder holds `art/bg/<ES-DE name>.png` for all 25 systems, `art/bg/plain.png`,
+Its folder holds `art/bg/<ES-DE name>.png` for every system, `art/bg/plain.png`,
 `art/icons/<system key in lower case>.png`, `art/frames/cart.png`, the font, `OFL-ChangaOne.txt`, `LICENSE.txt` and
 `README.txt`.
 

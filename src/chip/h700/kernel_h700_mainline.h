@@ -213,15 +213,16 @@ long pp_backlight_power_read(void);
  * PCM's prepare: 700 ms upstream, 50 ms with PaperPlane's kernel patch 2010. It powers down 5 s after the last sound.
  *
  * After the first frame, at each pp_audio_setup (worker.c hardware_setup), the menu writes Line Out's switch on, the
- * DAC at 63 and `DAC Playback Switch` on, with no stream open, so nothing powers up and nothing can pop; the worker
- * then writes the level on Line Out (pp_h700_lineout_raw: 0 mute, 1..20 = raw 11 + level, -28.5..0 dB). Writing a value
+ * DAC's volume and `DAC Playback Switch` on, with no stream open, so nothing powers up and nothing can pop; the worker
+ * then writes the level on Line Out and the DAC (pp_h700_lineout_raw, pp_h700_dac_raw). Writing a value
  * a control already has changes nothing in DAPM, so a wake's set-up powers nothing either. Each control is written only
  * if the kernel describes it as above. A missing control or a failed write is always logged (audio_setup) and the menu
  * goes on; with pp_testlog every control is logged once before any write (audio_control), and each set-up's results. */
 #define PP_SND_CTL "/dev/snd/controlC0"
 #define PP_SND_PCM "/dev/snd/pcmC0D0p"
-/* Line Out's raw value for volume level 0..20 (clamped). */
+/* The two controls' raw values for volume level 0..20 (clamped); 0 is mute. */
 int pp_h700_lineout_raw(int level);
+int pp_h700_dac_raw(int level);
 
 /* ---- headphone jack ---- */
 

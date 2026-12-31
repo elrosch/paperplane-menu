@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Loads one game with one core and unloads it, as RetroArch does, and prints each file the core opens in the system
  * folder and its dc/ ("opened NAME"). Test only: tests/run_core_bios.sh.
- *   core_bios CORE SYSTEM-FOLDER GAME [OPTION=VALUE]... */
+ *   core_bios CORE SYSTEM-FOLDER GAME [OPTION=VALUE]...
+ * With RUN=N in the environment it runs N frames: PUAE opens its files at the first. */
 #include <dlfcn.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -95,6 +96,7 @@ int main(int argc, char **argv)
 	}
 	const bool ok = CALL(bool (*)(const struct game *), "retro_load_game")(&g);
 	printf("loaded=%d\n", ok);
+	for (int i = getenv("RUN") ? atoi(getenv("RUN")) : 0; ok && i > 0; i--) CALL(void (*)(void), "retro_run")();
 	ssize_t n;
 	while ((n = read(in, buf, sizeof buf)) > 0)
 		for (char *p = buf; p < buf + n; p += sizeof(struct inotify_event) + ((struct inotify_event *)p)->len) {

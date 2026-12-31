@@ -132,13 +132,9 @@ int pp_sound_modules(void);
 #define PP_SOUND_LEAD_MS 100
 #define PP_AUDIO_PATH_ITEM "HP"
 #define PP_AUDIO_VOLUME_CTL "Master Playback Volume"
-/* The menu's 0-20 level as a register value, on the curve the menu had under the vendor 4.4 kernel, so a level sounds
- * as loud as there and never louder than that ceiling. There (its rk817_codec.c:137-185 with
- * CONFIG_ARCH_ROCKCHIP_ODROIDGOA=y, volume-min-db = <72> in both 4.4 trees)
- * the menu wrote u = 0 or 255 - (20 - level) * 8 and the driver wrote register 192 - u * 174 / 255: 18 (-6.75 dB) at
- * level 20 and 192 (-72 dB) at 0. 7.2 writes register 255 - value, so value = 255 - that register. */
-#define PP_VOLUME_RAW(level) \
-	(255L - (192L - (long)((level) == 0 ? 0 : 255 - (20 - (level)) * 8) * 174L / 255L))
+/* The control's value for volume levels 0-20. Level 20 is -6.75 dB, the vendor 4.4 kernel's ceiling, and about 2 dB a
+ * level comes off down to 8; the steps below are larger, so that level 1 is quiet enough: 54 dB under level 20. */
+#define PP_VOLUME_RAW { 63, 93, 106, 120, 133, 144, 154, 163, 171, 176, 182, 187, 193, 198, 204, 209, 215, 220, 226, 231, 237 }
 
 /* ---- test boots only (pp_testlog) ---- */
 

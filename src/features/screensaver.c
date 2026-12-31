@@ -103,7 +103,7 @@ void pp_saver_want(struct pp_media_want *w, int sound)
 	w->box_h = pp_screen.h;
 	w->volume = volumes[sound >= 0 && sound <= PP_SAVER_SOUND_MAX ? sound : 0];
 	if (!g_dir || !ready(g_dir) || g_index < 0 || (size_t)g_index >= g_dir->media.count) return;
-	pp_media_index_path(&g_dir->media, pp_dir_of(g_dir, (size_t)g_index), g_dir->media.video[g_index], w->video, sizeof w->video);
+	pp_media_index_path(&g_dir->media, g_dir->media.video[g_index], w->video, sizeof w->video);
 }
 
 int pp_saver_game(struct pp_launch_req *out)

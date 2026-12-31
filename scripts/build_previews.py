@@ -33,7 +33,7 @@ PPTHEMEC = os.path.join(ROOT, "out", "themec", "ppthemec")  # the theme converte
 # (PaperPlane's devices/<name>/device.json display; the RG28XX's 480x640 panel, mounted turned, shows a 640x480 screen).
 # The RK3326's one frontend serves every RK3326 device.
 SCREENS = {
-    "rk3326": {None: ["720x540", "640x480", "1024x768"]},
+    "rk3326": {None: ["720x540", "640x480", "720x720", "1024x768"]},
     "h700": {None: ["720x480"], "rg34xx": ["720x480"], "rg40xxh": ["640x480"], "rg35xx-plus": ["640x480"],
              "rg35xx-sp": ["640x480"], "rg40xxv": ["640x480"], "rgcubexx": ["720x720"], "rg35xx-h": ["640x480"],
              "rg35xx-pro": ["640x480"], "rg34xx-sp": ["720x480"], "rg28xx": ["640x480"]},

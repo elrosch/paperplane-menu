@@ -40,9 +40,10 @@ on every PaperPlane device: it detects the chip at start-up, and Settings shows 
 | Box art and video previews | Files beside the games on `GAMES` |
 | Screensaver: the games' clips full screen after a delay with no key; A plays the game shown | Settings > General |
 | Resume into game; RetroArch's menu with F+X | In a game |
-| Hotkeys: save and load state, fast forward, state slot, FPS, Switch game, D-pad as stick | Settings > Hotkeys |
+| Hotkeys: the game search's button; save and load state, fast forward, state slot, FPS, Switch game, D-pad as stick | Settings > Hotkeys |
 | Recent games: the last 20 games, resumed where they were left | Fn/Menu on the main screen or a game list; Fn/Menu+Select in a game |
-| A choice of emulators for Game Boy Advance, Super Nintendo and PSP | Settings > General > Emulators |
+| Game search: finds games in every system as you type | X on the main screen or a game list; its button in Settings > Hotkeys |
+| A choice of emulators for Game Boy Advance, Super Nintendo, Nintendo 64, PSP, Amiga and Nintendo DS | Settings > General > Emulators |
 | File manager, Wi-Fi, SSH, file transfer, input test | Settings |
 | Screen off, sleep and power off delays, the Power button | Settings > General > Power management |
 | Clock, time zone, language | Settings > General > Time & language |
@@ -72,8 +73,9 @@ Files go beside the games on `GAMES`, named after the game's file without its ex
 | Logo | `logos/<game>.png` or `.jpg` | `Roms/gba/logos/Advance Wars (USA).png` |
 | Preview clip | `video/<game>.mp4` | `Roms/gba/video/Advance Wars (USA).mp4` |
 
-`.media/` and `.videos/` are used when `boxart/` and `video/` have no file. Pictures: PNG or JPEG, best under about
-1000 pixels a side. Clips: MP4 with H.264 video (Main or Baseline profile) and AAC audio; 320 x 240 at up to 30 fps
+Where these have no file, other systems' media is used and never changed: `.media/`, `.videos/`, `images/`, `videos/`,
+`Imgs/`, then `ES-DE/downloaded_media/` or `downloaded_media/` at the top of the card. Pictures: PNG or JPEG, best under
+about 1000 pixels a side. Clips: MP4 with H.264 video (Main or Baseline profile) and AAC audio; 320 x 240 at up to 30 fps
 is recommended. With Wi-Fi, Settings > Apps > Scraper downloads all of these; there, 3D box, Screenshot, Title screen,
 Logo and Video are Off until turned on.
 
@@ -166,5 +168,5 @@ The full tier needs the five settings above. Run it on its own, not beside a bui
 The menu is licensed under GPL-3.0-or-later; see `LICENSE`. Third-party components, including RetroArch and the cores,
 are listed in `THIRD_PARTY.md`. PaperPlane's kernel patches, device trees and U-Boot changes stay under GPL-2.0, and its
 patches to other projects follow those projects' licences (PaperPlane's README). The Snes9x, PicoDrive, FinalBurn
-Neo and ParaLLEl N64 cores and the Art Book Next theme are for non-commercial use only;
+Neo, ParaLLEl N64 and PUAE 2021 cores and the Art Book Next theme are for non-commercial use only;
 `PP_NONCOMMERCIAL=0 sh scripts/frontend.sh build quick` builds without them.

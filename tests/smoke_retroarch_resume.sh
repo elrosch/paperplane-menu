@@ -176,6 +176,25 @@ for case in "gpsp_libretro.so test.gba 240 160" "snes9x_libretro.so test.sfc - -
   LOAD=$STATE run rawload-$2 $W/append $core $rom "PP_RESUME load="
   grep -q "^PP_RESUME load=ok" $W/rawload-$2.log && ok "$2: an uncompressed state loads" || bad "$2: uncompressed load"
 done
+# The Amiga's and the Nintendo DS's cores: a state of theirs loads, and DSperate's in arqNDS ends RetroArch with 75.
+other=
+for case in "puae2021_libretro.so test.adf" "dsperate_libretro.so test.nds" "arq_nds_libretro.so test.nds"; do
+  set -- $case; core=$CORES/$1; rom=$W/roms/$2; k=${1%_libretro.so}
+  rm -f $STATE $SCREEN
+  run save-$k $W/append $core $rom "PP_TIMING ra_first_frame" $STATE
+  r=$(result)
+  case "$r" in "ok bytes="*) [ $rc = 0 ] && [ "$(screen_head $SCREEN)" != bad ] && ok "$k: $r" || bad "$k: save rc=$rc $r" ;; *) bad "$k: save rc=$rc '$r'" ;; esac
+  LOAD=$STATE run load-$k $W/append $core $rom "PP_RESUME load="
+  grep -q "^PP_RESUME load=ok" $W/load-$k.log && [ $rc = 0 ] && ok "$k: $(grep -o 'PP_RESUME load=.*' $W/load-$k.log)" \
+    || { bad "$k: load rc=$rc"; grep PP_RESUME $W/load-$k.log; }
+  if [ "$2" = test.nds ] && [ -n "$other" ]; then
+    LOAD=$other run other-$k $W/append $core $rom "PP_RESUME load="
+    [ $rc = 75 ] && ! grep -q "^PP_RESUME load=ok" $W/other-$k.log && ok "$k: another core's state is refused" || bad "$k: another core's state: rc=$rc"
+  fi
+  [ "$2" = test.nds ] && { other=$W/other.state; cp $STATE $other; }
+done
+rm -f $STATE $SCREEN
+
 core=$CORES/gpsp_libretro.so; rom=$W/roms/test.gba
 
 # 6. A state that is not one, a missing file: 75 at once, nothing written.

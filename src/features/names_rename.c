@@ -429,7 +429,7 @@ static int bios(const char *root, int act)
 		const int was_cut = is_cut(l.v[i]);
 		const struct pp_system *sys = pp_systems;
 		while (sys < pp_systems + pp_system_count && strcasecmp(l.v[i], sys->key)) sys++;
-		if (sys == pp_systems + pp_system_count || !sys->core || pp_system_dir(sys)) continue;
+		if (sys == pp_systems + pp_system_count || !sys->core || pp_system_dir(sys) || pp_system_bios_folder(sys)) continue;
 		bios_cut(root, sys, cut, sizeof cut);
 		if (was_cut) {
 			/* A file put in Bios since keeps its namesake here, for good. */

@@ -71,6 +71,8 @@ icon.DC = art/icons/DC.png
 icon.PS = art/icons/PS.png
 icon.PSP = art/icons/PSP.png
 icon.PCE = art/icons/PCE.png
+icon.AMIGA = art/icons/AMIGA.png
+icon.NDS = art/icons/NDS.png
 icon.NGP = art/icons/NGP.png
 icon.NGPC = art/icons/NGPC.png
 icon.WSC = art/icons/WSC.png
@@ -114,10 +116,11 @@ shelf.marker = bar
 shelf.label.name = on
 frame.scale = area
 
-# The frames: neutral grey shells tinted per system; the parts with colours of their own (gold pins, stripes, the
-# UMD's rim) are overlays drawn over the cover, untinted. Cover rectangles (each the flat part of the shell's label
-# recess; SG-1000's the whole sticker; N64's and 32X's the label's own shape, cut by its mask) and label corner radii
-# in the pictures' pixels.
+# The frames: neutral grey shells tinted per system. A part with a colour of its own (gold pins, a metal shutter) is in
+# a picture that has its system's colours already and no tint; only one that reaches over the cover is an overlay (the
+# UMD's rim, the light on Neo Geo's label), which costs the menu a second picture as large as the frame. Cover
+# rectangles (each the flat part of the shell's label recess; SG-1000's the whole sticker; N64's, 32X's and Nintendo
+# DS's the label's own shape, cut by its mask) and label corner radii in the pictures' pixels.
 frame.GB.picture = frames/gb.png
 frame.GB.cover = 25 96 256 226
 frame.GB.label.radius = 7
@@ -174,8 +177,14 @@ frame.PSP.mask = frames/psp_mask.png
 frame.PSP.anchor = centre
 frame.PCE.picture = frames/pce.png
 frame.PCE.cover = 10 137 200 168
-frame.PCE.tint = d8d8d4
-frame.PCE.overlay = frames/pce_overlay.png
+# A disk held as it goes into the drive: the shutter down, the label the right way up.
+frame.AMIGA.picture = frames/amiga.png
+frame.AMIGA.cover = 36 6 257 194
+frame.AMIGA.label.radius = 5
+frame.NDS.picture = frames/nds.png
+frame.NDS.cover = 32 18 254 282
+frame.NDS.mask = frames/nds_mask.png
+frame.NDS.tint = 48494c
 frame.NGP.picture = frames/ngp.png
 frame.NGP.cover = 30 57 239 123
 frame.NGP.tint = 3a3a3e
@@ -184,12 +193,9 @@ frame.NGPC.cover = 30 57 239 123
 frame.NGPC.tint = a0a0a7
 frame.WSC.picture = frames/wsc.png
 frame.WSC.cover = 14 33 322 125
-frame.WSC.tint = c8c8cc
-frame.WSC.overlay = frames/wsc_overlay.png
-# The WonderSwan's cartridge: the Color's shape in smoked plastic, its own colours (no tint).
+# The WonderSwan's cartridge: the Color's shape in smoked plastic.
 frame.WS.picture = frames/ws.png
 frame.WS.cover = 14 33 322 125
-frame.WS.overlay = frames/wsc_overlay.png
 frame.SUPA.picture = frames/supa.png
 frame.SUPA.cover = 38 70 275 157
 frame.SUPA.tint = 3a3a3e
@@ -217,8 +223,6 @@ frame.A2600.tint = 2a2a2c
 frame.LYNX.picture = frames/lynx.png
 frame.LYNX.cover = 9 90 312 187
 frame.LYNX.label.radius = 3
-frame.LYNX.tint = 36434f
-frame.LYNX.overlay = frames/lynx_overlay.png
 # An arcade cabinet with the game's screenshot (else its box art) whole on its screen, its own colours but for the side
 # panels: each game's cabinet has one of five. The joystick is a picture of its own, so that it stands up in Flip.
 frame.ARCADE.picture = frames/arcade.png
@@ -285,6 +289,8 @@ frame.GG.flip.depth = 0.155455
 frame.GG.flip.edge = round
 frame.SG1000.flip.depth = 0.084184
 frame.PCE.flip.depth = 0.046296
+frame.AMIGA.flip.depth = 0.024
+frame.NDS.flip.depth = 0.075
 frame.NGP.flip.depth = 0.091667
 frame.NGPC.flip.depth = 0.091667
 frame.WS.flip.depth = 0.033

@@ -140,6 +140,26 @@ struct.pack_into("<II", exe, 0x30, 0x801FFF00, 0)
 struct.pack_into("<II", exe, 0x800, 0x08004000, 0)  # j 0x80010000; nop
 write("test.exe", exe)
 
+# Amiga: a floppy disk with nothing on it.
+write("test.adf", b"DOS\0" + bytes(1760 * 512 - 4))
+
+# Nintendo DS: a header (its CRC-16 at 0x15E, which some check) and for each processor a branch to itself.
+nds = bytearray(0x5000)
+nds[0:12] = b"PP TEST ROM\0"
+nds[0x0C:0x10] = b"PPTE"
+struct.pack_into("<IIII", nds, 0x20, 0x200, 0x02000000, 0x02000000, 0x200)
+struct.pack_into("<IIII", nds, 0x30, 0x400, 0x02380000, 0x02380000, 0x200)
+struct.pack_into("<II", nds, 0x80, len(nds), 0x200)
+struct.pack_into("<I", nds, 0x200, 0xEAFFFFFE)
+struct.pack_into("<I", nds, 0x400, 0xEAFFFFFE)
+crc = 0xFFFF
+for b in nds[:0x15E]:
+    crc ^= b
+    for _ in range(8):
+        crc = crc >> 1 ^ (0xA001 if crc & 1 else 0)
+struct.pack_into("<H", nds, 0x15E, crc)
+write("test.nds", nds)
+
 # PICO-8 for fake-08: a text cart with two empty functions.
 write("test.p8", b"pico-8 cartridge // http://www.pico-8.com\nversion 41\n__lua__\n"
                  b"function _update() end\nfunction _draw() cls() end\n")

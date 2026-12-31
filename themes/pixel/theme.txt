@@ -59,7 +59,7 @@ chrome.border = 2
 # Under every screen but the home view: the page's speckles, as a tile.
 background.tile = art/speckles.png
 
-# The systems' icons; SG-1000, Arcade, Neo Geo, the Ataris and any other entry: the menu's own icon drawn in the
+# The systems' icons; SG-1000, Amiga, Arcade, Neo Geo, the Ataris and any other entry: the menu's own icon drawn in the
 # text's colour by the prep step.
 icon.GBA = art/icons/gba.png
 icon.GBC = art/icons/gbc.png
@@ -78,6 +78,8 @@ icon.DC = art/icons/dreamcast.png
 icon.PS = art/icons/psx.png
 icon.PSP = art/icons/psp.png
 icon.PCE = art/icons/pcengine.png
+icon.AMIGA = art/icons/amiga.png
+icon.NDS = art/icons/nds.png
 icon.ARCADE = art/icons/arcade.png
 icon.NEOGEO = art/icons/neogeo.png
 icon.NGP = art/icons/ngp.png
@@ -112,6 +114,8 @@ frame.GG.shape = 5:7
 frame.SG1000.shape = 5:7
 frame.32X.shape = 5:7
 frame.SEGACD.shape = 5:7
+frame.AMIGA.shape = 4:5
+frame.NDS.shape = 10:9
 frame.ARCADE.shape = 5:7
 frame.NEOGEO.shape = 5:7
 frame.A2600.shape = 5:7

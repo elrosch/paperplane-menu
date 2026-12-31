@@ -227,6 +227,8 @@ struct thm_texts {
 	int ntitles;
 	const char *const *hints;  /* the help's lines */
 	int nhints;
+	const char *const *rhints; /* the same with Recent games' hint, which is left out where the line does not fit */
+	int nrhints;
 	const char *count;         /* the widest count: "9999 games" */
 	const char *const *clocks; /* the widest clocks: "12:59 am", "12:59 pm" */
 	int nclocks;

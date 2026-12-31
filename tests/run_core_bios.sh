@@ -49,6 +49,9 @@ core $C/picodrive_libretro.so test.cue 131072 bios_CD_U.bin bios_CD_U.bin
 core $C/pcsx_rearmed_libretro.so test.exe 524288 "scph5500.bin scph5501.bin scph5502.bin scph1001.bin" "scph5500.bin scph5501.bin scph5502.bin scph1001.bin"
 core $C/mednafen_pce_fast_libretro.so test.cue 262144 syscard3.pce syscard3.pce
 core $C/handy_libretro.so test.lnx 512 lynxboot.img lynxboot.img
+export RUN=2
+core $C/puae2021_libretro.so test.adf 262144 "kick34005.A500 kick40068.A1200" kick34005.A500 puae_model=auto puae_model_fd=A500 puae_kickstart=auto
+unset RUN
 core $C/pokemini_libretro.so test.min 4096 bios.min bios.min
 [ $bad = 0 ] && echo CORE-BIOS-OK || echo CORE-BIOS-FAILED
 exit $bad

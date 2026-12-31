@@ -28,7 +28,8 @@ struct cr_ink { pp_px fg, dim, paper; };
 
 /* What sits round the carousel. */
 struct cr_chrome {
-	const char *hints;   /* the footer's hints ("A Open    Start Settings    Menu Recent"), or a message */
+	const char *hints;   /* the footer's hints ("X Search    Start Settings    Menu Recent"), or a message */
+	const char *short_hints; /* drawn instead where hints do not fit the theme's place for them; NULL: none */
 	int message;         /* hints is a message: one colour */
 	const char *clock;   /* the clock, or a message in its place, or "" */
 	int clock_message;   /* clock is a message */
@@ -164,6 +165,6 @@ void cr_stats(struct cr_stats *s);
  * artwork and row views, in a text size, themev2.h thm_home_check with the menu's texts (list and grid: nothing here).
  * 0, or -1 and why. */
 int cr_layout_check(const char *dir, int w, int h, int large, const char *const *titles, int ntitles,
-                    const char *const *hints, int nhints, char *why, size_t whylen);
+                    const char *const *hints, int nhints, const char *const *rhints, int nrhints, char *why, size_t whylen);
 
 #endif

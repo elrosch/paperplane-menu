@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Unit tests: stand-in files for the tests (unit.h). */
+#include "media_index.h"
 #include "settings.h"
 #include "unit.h"
 
@@ -23,6 +24,15 @@ void be32(const char *rel, uint32_t v)
 {
 	char b[4] = { (char)(v >> 24), (char)(v >> 16), (char)(v >> 8), (char)v };
 	put(rel, b, 4);
+}
+
+const char *media_rel(const struct pp_media_index *ix, uint32_t file)
+{
+	static char path[1024];
+	const size_t n = strlen(g_dir);
+	const char *sys;
+	pp_media_index_path(ix, file, path, sizeof path);
+	return !strncmp(path, g_dir, n) && !strncmp(path + n, "/Roms/", 6) && (sys = strchr(path + n + 6, '/')) ? sys + 1 : path;
 }
 
 void parse(struct pp_settings *s, const char *text) { pp_settings_parse(s, text, strlen(text)); }

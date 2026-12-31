@@ -758,6 +758,20 @@ class Converter(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("language xx: a name does not fit home.name's size", report)
 
+    def test_strings_hint_lines(self):
+        """A hint line has to fit; one with Recent games' hint (rhint) may be too long: the menu leaves the hint out."""
+        def built(name, hint, rhint):
+            strings = os.path.join(self.tmp, name + ".txt")
+            with open(strings, "w") as fh:
+                fh.write(f"lang xx\ntitle GB\nhint {hint}\nrhint {rhint}\nghint A Play\ncount 9 games\nclock 12:59 am\nosd Vol 100\njoin %s · %s\n")
+            return convert(source("row", os.path.join(self.tmp, name)), os.path.join(self.tmp, name + "-out"), "--strings", strings)[:2]
+        line = "Select Search    Start " + "W" * 60
+        code, report = built("row-hint", "X Search    Start Settings", line)
+        self.assertEqual(code, 0, report)
+        code, report = built("row-hint-long", line, "Menu Recent")
+        self.assertEqual(code, 1)
+        self.assertIn("language xx: the help does not fit the screen", report)
+
     def test_the_menus_backgrounds_pass_as_themes(self):
         """Each Background palette (theme.c) as a theme's colours: readable, but for the scroll bars' advisory."""
         with open(os.path.join(ROOT, "src", "features", "theme.c")) as fh:
@@ -1171,6 +1185,18 @@ class Converter(unittest.TestCase):
         self.assertEqual([k for k in e if e[k]["COLOURS"] or e[k]["PROFILE"]], ["ARCADE"])
         self.assertEqual(values(items["values"])[0]["THM_USES"], 3)
 
+    def test_cart_pictures(self):
+        """Cart's systems with a picture of their own: each frame is built, and only a part that reaches over the cover
+        is an overlay, which the menu keeps as a second picture of the frame's size."""
+        out = os.path.join(self.tmp, "cart-pictures-out")
+        code, report, _err = convert(os.path.join(ROOT, "themes", "cart"), out, sizes=["640x480"])
+        self.assertEqual(code, 0, report)
+        self.assertNotRegex(report, r"warning: .*(AMIGA|NDS)\.(?!png)")
+        items = read_pack(os.path.join(out, "640x480.pack"))
+        _v, e = shelf(items["shelf"])
+        self.assertEqual([(k, e[k]["frame"], e[k]["FLAGS"] & 16) for k in ("AMIGA", "NDS")], [("AMIGA", "AMIGA", 0), ("NDS", "NDS", 16)])
+        self.assertEqual([n for n in items if n.startswith("overlay/")], ["overlay/PSP/sel", "overlay/ARCADE/sel", "overlay/NEOGEO/sel"])
+
     def test_no_shelf_item_without_the_shelf(self):
         """Shelf keys in a list-preview theme: taken without a warning, but no "shelf" item and no Shelf pictures."""
         d = source("shelf", os.path.join(self.tmp, "shelf-unused-src"))
@@ -1196,7 +1222,7 @@ class Converter(unittest.TestCase):
         for text in ("background.picture.XYZ: no such system (ignored)", "background.picture._settings: no such system (ignored)",
                      "home.background.picture._default: no such system (ignored)",
                      "background.picture.PS: picture art/bg/missing.png missing (not used)",
-                     "warning: background.system: no picture for: GBC, SGB, N64, SMS, GG, SG1000, SEGACD, 32X, DC, PS, PSP, PCE, ARCADE, "
+                     "warning: background.system: no picture for: GBC, SGB, N64, SMS, GG, SG1000, SEGACD, 32X, DC, PS, PSP, PCE, AMIGA, NDS, ARCADE, "
                      "NEOGEO, NGP, NGPC, WSC, WS, SUPA, A2600, LYNX, PKM, PICO8, PORTS (the theme's background is used)",
                      "warning: background.system at 720x480: no picture for: GBC, SGB, SNES, N64, MD,",
                      "warning: home.background.system: no picture for: GBC, GB, SGB, NES, N64, MD,"):
