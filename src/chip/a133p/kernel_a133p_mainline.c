@@ -50,7 +50,7 @@ void pp_a133p_night_gains(int warmth, int gain[3])
 
 int pp_a133p_dim(int level)
 {
-	static const short dim[] = { 96, 140, 190 };
+	static const short dim[] = { 64, 100, 160 };
 	return level < 1 ? dim[0] : level <= 3 ? dim[level - 1] : 256;
 }
 
