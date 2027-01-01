@@ -1761,8 +1761,10 @@ static int core_options_file(const struct pp_system *sys, const struct pp_emulat
 	if (stat(out, &st) != 0 || !st.st_size) {
 		const int fd = open(out, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 		if (fd < 0) { pp_log("core options %s: %s", out, strerror(errno)); return 0; }
-		const size_t n = strlen(options);
-		if (write(fd, options, n) != (ssize_t)n) pp_log("core options %s: short write", out);
+		char text[2048];
+		pp_options_for_chip(sys, options, pp_on_a133p(), text, sizeof text);
+		const size_t n = strlen(text);
+		if (write(fd, text, n) != (ssize_t)n) pp_log("core options %s: short write", out);
 		close(fd);
 	}
 	const char *kept = pp_system_kept_option(sys, emu ? emu->core : sys->core, pp_screen.w, pp_screen.h);
@@ -1941,9 +1943,10 @@ static const char *write_runtime_cfg(const struct pp_launch_req *req)
 	if (sys_ra) n += snprintf(text + n, sizeof text - (size_t)n, "%s", sys_ra);
 	/* The A133P's Nintendo 64: a game that draws every third frame is late with that one and early with the others. Waiting
 	 * for the screen each time made four frames of three (45 a second). The sound keeps the time instead; the kernel still
-	 * shows whole pictures only. */
+	 * shows whole pictures only. RetroArch's "gl" and not "glcore", which gives the core a context of its own: the change
+	 * between the two waits for the other's work, twice a frame (9 ms of 50 in The Legend of Zelda: Ocarina of Time). */
 	if (sys && pp_on_a133p() && !strcmp(sys->key, "N64"))
-		n += snprintf(text + n, sizeof text - (size_t)n, "video_vsync = \"false\"\naudio_latency = \"96\"\n");
+		n += snprintf(text + n, sizeof text - (size_t)n, "video_driver = \"gl\"\nvideo_vsync = \"false\"\naudio_latency = \"128\"\n");
 	/* The panel's mounting, as the menu draws it (g_rot180: pp_rotate=0 on the kernel command line). The
 	 * frontend's retroarch.cfg and retroarch-protected.cfg turn the picture for this platform's built-in
 	 * mounting (chip.h rot180: the V4's video_rotation 2); a device whose word says otherwise (the

@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Unit tests: the systems the menu runs (systems.h), the rows added after the first ones. */
+#include <string.h>
+
+#include "emulators.h"
 #include "listing.h"
 #include "systems.h"
 #include "unit.h"
@@ -11,8 +14,29 @@ static const struct pp_system *find(const char *key)
 	return NULL;
 }
 
+/* The options file's first text: as the table has it, but the A133P's own for Nintendo 64. */
+static void chip_options(void)
+{
+	char out[2048];
+	for (int i = 0; i < pp_system_count; i++) {
+		const char *const o = pp_systems[i].core_options;
+		if (!o) continue;
+		CHECK(strlen(o) < sizeof out);
+		pp_options_for_chip(&pp_systems[i], o, 0, out, sizeof out);
+		CHECK(!strcmp(out, o));
+		pp_options_for_chip(&pp_systems[i], o, 1, out, sizeof out);
+		if (strcmp(pp_systems[i].key, "N64")) { CHECK(!strcmp(out, o)); continue; }
+		CHECK(strstr(out, "parallel-n64-screensize = \"512x384\"\n") && strstr(out, "parallel-n64-pak1 = \"memory\"\n"));
+		const struct pp_emulator *const m = pp_emu_find("N64", "mupen");
+		CHECK(m && strlen(m->options) < sizeof out);
+		pp_options_for_chip(&pp_systems[i], m->options, 1, out, sizeof out);
+		CHECK(strstr(out, "mupen64plus-43screensize = \"320x240\"\n") && strstr(out, "mupen64plus-EnableCopyColorToRDRAM = \"Off\"\n"));
+	}
+}
+
 void test_systems(void)
 {
+	chip_options();
 	const struct pp_system *wsc = find("WSC"), *ws = find("WS"), *supa = find("SUPA");
 	CHECK(wsc && ws && supa);
 	if (!wsc || !ws || !supa) return;
