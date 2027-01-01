@@ -83,6 +83,9 @@ void pp_gpu_game_log(const char *at);
  *   RK3326  nothing: the GPU's and the memory's governors are "performance" for every game and the menu already
  *           (kernel_rk3326_mainline.h, platform.h pp_performance_on). */
 void pp_gpu_game_top(int on);
+/* The same for the CPU's clock, for a system whose games are heavy (systems.h PP_SYS_F_SLOW_START): the A133P alone,
+ * the others have the top step for every game. */
+void pp_cpu_game_top(int on);
 
 /* ---- the GPU before a sleep ---- */
 

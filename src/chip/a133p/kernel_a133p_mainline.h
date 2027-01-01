@@ -33,6 +33,9 @@
  * schedutil keeps the top step. */
 #define PP_A133P_CPUFREQ "devices/system/cpu/cpufreq/policy0"
 #define PP_A133P_CPU_MIN_KHZ 1008000
+/* (1) for a heavy system's game: it waits for the GPU within each frame, the clock follows the load down, and the next
+ * frame's work starts slow and comes late. The top step until (0), after the game. */
+void pp_a133p_cpu_game_top(int on);
 
 /* ---- night mode ---- */
 

@@ -1939,6 +1939,11 @@ static const char *write_runtime_cfg(const struct pp_launch_req *req)
 	/* The system's own RetroArch settings (systems.c: Dreamcast's sound driver). */
 	const char *sys_ra = sys ? pp_system_ra_settings(sys) : NULL;
 	if (sys_ra) n += snprintf(text + n, sizeof text - (size_t)n, "%s", sys_ra);
+	/* The A133P's Nintendo 64: a game that draws every third frame is late with that one and early with the others. Waiting
+	 * for the screen each time made four frames of three (45 a second). The sound keeps the time instead; the kernel still
+	 * shows whole pictures only. */
+	if (sys && pp_on_a133p() && !strcmp(sys->key, "N64"))
+		n += snprintf(text + n, sizeof text - (size_t)n, "video_vsync = \"false\"\naudio_latency = \"96\"\n");
 	/* The panel's mounting, as the menu draws it (g_rot180: pp_rotate=0 on the kernel command line). The
 	 * frontend's retroarch.cfg and retroarch-protected.cfg turn the picture for this platform's built-in
 	 * mounting (chip.h rot180: the V4's video_rotation 2); a device whose word says otherwise (the
@@ -3641,6 +3646,7 @@ static void run_game(const struct pp_launch_req *req)
 		pp_log_event("game_prepare", "gpu=%s gpu_rc=%d gpu_wait_ms=%llu since_game_exit_ms=%lld", gpu, grc,
 		             (unsigned long long)waited, g_last_game_exit ? (long long)(pp_now_ms() - g_last_game_exit) : -1LL);
 	}
+	if (req && req->sys && (req->sys->flags & PP_SYS_F_SLOW_START)) pp_cpu_game_top(1);
 	if (req && req->sys && (req->sys->flags & PP_SYS_F_GPU_TOP)) pp_gpu_game_top(1); /* kernel_mainline.h */
 #ifdef PP_GPU_GAME_LOG
 	pp_gpu_game_log("launch"); /* test boots, after the GPU's modules, whose devfreq device it reads (kernel_mainline.h) */
@@ -3940,6 +3946,7 @@ static void run_game(const struct pp_launch_req *req)
 #ifdef PP_GPU_GAME_LOG
 	pp_gpu_game_log("exit");
 #endif
+	pp_cpu_game_top(0);
 	pp_gpu_game_top(0); /* what pp_gpu_game_top(1) changed, put back (kernel_mainline.h) */
 	if (!own) log_ra_markers();
 	else if (port && pp_on_h700() && pp_testlog) pp_ports_log_sdl_lines(req->rom); /* H700 test boots: SDL's frame lines (ports.h) */
