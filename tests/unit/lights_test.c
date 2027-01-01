@@ -90,6 +90,27 @@ static void test_effect(void)
 	CHECK(done);
 }
 
+static void test_battery_lights(void)
+{
+	CHECK_EQ(pp_lights_battery_state(-1, 0, 0), PP_LIGHTS_BAT_NONE);
+	CHECK_EQ(pp_lights_battery_state(16, 0, 0), PP_LIGHTS_BAT_NONE);
+	CHECK_EQ(pp_lights_battery_state(15, 0, 0), PP_LIGHTS_BAT_LOW);
+	CHECK_EQ(pp_lights_battery_state(5, 0, 0), PP_LIGHTS_BAT_CRITICAL);
+	CHECK_EQ(pp_lights_battery_state(5, 1, 0), PP_LIGHTS_BAT_CHARGING);
+	CHECK_EQ(pp_lights_battery_state(97, 1, 1), PP_LIGHTS_BAT_FULL);
+	CHECK_EQ(pp_lights_battery_state(100, 1, 0), PP_LIGHTS_BAT_FULL);
+	uint32_t c = 1;
+	CHECK(!pp_lights_battery_show(PP_LIGHTS_BAT_NONE, 0, &c));
+	CHECK(pp_lights_battery_show(PP_LIGHTS_BAT_LOW, 20000, &c) && c == 0xff0000);
+	CHECK(pp_lights_battery_show(PP_LIGHTS_BAT_LOW, 20500, &c) && c == 0);
+	CHECK(pp_lights_battery_show(PP_LIGHTS_BAT_LOW, 20900, &c) && c == 0xff0000);
+	CHECK(!pp_lights_battery_show(PP_LIGHTS_BAT_LOW, 21600, &c));
+	for (uint64_t ms = 0; ms < 4000; ms += 50) {
+		CHECK(pp_lights_battery_show(PP_LIGHTS_BAT_CRITICAL, ms, &c) && c > 0x3e0000 && !(c & 0xffff));
+		CHECK(pp_lights_battery_show(PP_LIGHTS_BAT_CHARGING, ms, &c) && c > 0x3e0000);
+	}
+}
+
 static void test_words(void)
 {
 	struct pp_settings s, back;
@@ -113,8 +134,10 @@ static void test_words(void)
 	CHECK_STR(v, "350\xc2\xb0");
 	pp_setting_step(&s, SET_LIGHT_LEVEL, 1);
 	pp_setting_step(&s, SET_LIGHT_CHEEVO, 1);
+	pp_setting_step(&s, SET_LIGHT_LOW, 1);
+	pp_setting_step(&s, SET_LIGHT_CHARGE, 1);
 	pp_settings_format(&s, text, sizeof text);
-	CHECK(strstr(text, "lights=colour\nlight_colour=37\nlight_level=6\nlight_cheevo=0\n") != NULL);
+	CHECK(strstr(text, "lights=colour\nlight_colour=37\nlight_level=6\nlight_cheevo=0\nlight_low=0\nlight_charge=0\n") != NULL);
 	pp_settings_defaults(&back);
 	pp_settings_parse(&back, text, strlen(text));
 	CHECK(back.lights == PP_LIGHTS_COLOUR && back.light_colour == 37 && back.light_level == 6 && !back.light_cheevo);
@@ -156,6 +179,26 @@ static void picture(const char *path, const char *c)
 	if (f) { fputs(c, f); fclose(f); }
 }
 
+static void battery(const char *percent, const char *status)
+{
+	char path[300];
+	snprintf(path, sizeof path, "%s/class/power_supply/battery/capacity", g_leds);
+	picture(path, percent);
+	snprintf(path, sizeof path, "%s/class/power_supply/battery/status", g_leds);
+	picture(path, status);
+}
+
+/* A light shows more of one channel than of another, within the time of a blink's turn. */
+static int turns(int i, int more, int less)
+{
+	for (int k = 0; k < 1100; k++, usleep(10000)) {
+		int c[3] = { 0 };
+		if (sscanf(mix(i), "%d %d %d", &c[0], &c[1], &c[2]) == 3 && c[more] > c[less]) return 1;
+	}
+	fprintf(stderr, "light %d: '%s'\n", i, mix(i));
+	return 0;
+}
+
 static void test_thread(void)
 {
 	char path[300], pic[300], ev[300];
@@ -179,6 +222,13 @@ static void test_thread(void)
 	snprintf(ev, sizeof ev, "%s/run/event", g_leds);
 	picture(pic, "0000ff");
 	setenv("PP_LIGHTS_DIR", g_leds, 1);
+	setenv("PP_SYSFS", g_leds, 1);
+	static const char *const dirs[] = { "class", "class/power_supply", "class/power_supply/battery" };
+	for (int i = 0; i < 3; i++) {
+		snprintf(path, sizeof path, "%s/%s", g_leds, dirs[i]);
+		mkdir(path, 0755);
+	}
+	battery("80\n", "Discharging\n");
 	setenv("PP_LIGHTS_PICTURE", pic, 1);
 	setenv("PP_LIGHTS_EVENT", ev, 1);
 	CHECK(pp_lights_present());
@@ -239,6 +289,35 @@ static void test_thread(void)
 	usleep(200000);
 	CHECK_STR(mix(13), "0 0 0");
 	close(fd);
+	/* The battery, with the lights off: low blinks red, then dark again; a charger shows at once, and with the screen off
+	 * for as long as it is there; night mode hides both. */
+	s.light_low = s.light_charge = 1;
+	pp_lights_settings(&s);
+	battery("12\n", "Discharging\n");
+	CHECK(turns(13, 0, 1));
+	CHECK(comes(13, "0 0 0"));
+	battery("40\n", "Discharging\n");
+	usleep(300000);
+	battery("40\n", "Charging\n");
+	CHECK(turns(13, 0, 2) && turns(13, 1, 2)); /* orange */
+	pp_lights_night(1);
+	CHECK(comes(13, "0 0 0"));
+	usleep(300000);
+	CHECK_STR(mix(13), "0 0 0");
+	pp_lights_night(0);
+	s.light_charge = 0;
+	pp_lights_settings(&s);
+	CHECK(comes(13, "0 0 0"));
+	s.light_charge = 1;
+	battery("100\n", "Full\n");
+	pp_lights_screen(0);
+	pp_lights_settings(&s);
+	CHECK(turns(13, 1, 0)); /* green */
+	pp_lights_screen(1);
+	s.light_low = s.light_charge = 0;
+	pp_lights_settings(&s);
+	CHECK(comes(13, "0 0 0"));
+	unsetenv("PP_SYSFS");
 	unsetenv("PP_LIGHTS_DIR");
 	unsetenv("PP_LIGHTS_PICTURE");
 	unsetenv("PP_LIGHTS_EVENT");
@@ -251,6 +330,7 @@ void test_lights(void)
 	test_colours();
 	test_dominant();
 	test_effect();
+	test_battery_lights();
 	test_words();
 	test_thread();
 }

@@ -18,6 +18,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#include "battery.h"
 #include "chip.h"
 #include "kernel_mainline.h"
 #include "platform.h"
@@ -28,8 +29,14 @@
 #define TICK_MS 50       /* while something moves */
 #define AMBIENT_MS 100   /* between two looks at the picture */
 #define STILL_MS 500     /* the same, once it stopped changing */
+#define PLUGGED_MS 10000 /* the charge shows this long after the charger is plugged in */
+#ifdef PP_HOST
+#define BATTERY_MS 100
+#else
+#define BATTERY_MS 5000  /* between two looks at the battery: this thread's own, as the menu's stop for a game (battery.c) */
+#endif
 
-struct want { int mode, colour, level, cheevo, dark; uint32_t accent; };
+struct want { int mode, colour, level, cheevo, low, charge, dark; uint32_t accent; };
 
 enum { DARK_NIGHT = 1, DARK_SCREEN = 2 };
 
@@ -256,19 +263,45 @@ static int event_pipe(void)
 	return open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC); /* read and write: no end of file between two games */
 }
 
+/* The battery's state now; *came 1 when the charger was plugged in since the last look. */
+static enum pp_lights_battery battery_look(int *came)
+{
+	static int was = -1;
+	struct pp_battery b;
+	pp_battery_read(pp_env("PP_SYSFS", "/sys"), &b);
+	const int plugged = pp_battery_plugged(&b);
+	*came = was == 0 && plugged;
+	was = plugged;
+	return pp_lights_battery_state(b.valid ? b.percent : -1, plugged, b.status == BAT_FULL);
+}
+
 static void *lights_main(void *arg)
 {
 	(void)arg;
 	const int events = event_pipe();
 	card_open();
 	uint32_t px[COLS * ROWS], shown = 0, goal = 0;
-	uint64_t effect_at = 0, looked = 0;
+	uint64_t effect_at = 0, looked = 0, bat_next = 0, plugged_at = 0;
+	enum pp_lights_battery bat = PP_LIGHTS_BAT_NONE;
 	int effect = 0, still = 0, failed = 0;
 	struct want w = { 0 };
 	setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 19);
 	for (;;) {
 		const uint64_t now = pp_now_ms();
-		int wait = -1;
+		int wait = -1, over = 0;
+		uint32_t bat_colour = 0;
+		const int watch = w.low || w.charge;
+		if (watch && now >= bat_next) {
+			int came;
+			bat = battery_look(&came);
+			bat_next = now + BATTERY_MS;
+			if (came) plugged_at = now;
+		}
+		if (watch && bat != PP_LIGHTS_BAT_NONE) {
+			const int charge = bat == PP_LIGHTS_BAT_CHARGING || bat == PP_LIGHTS_BAT_FULL;
+			if (charge ? w.charge && (w.dark || (plugged_at && now - plugged_at < PLUGGED_MS)) : w.low)
+				over = pp_lights_battery_show(bat, now, &bat_colour);
+		}
 		if (effect) {
 			int done = !lights_open();
 			for (int i = 0; i < L.n && !done; i++) {
@@ -277,8 +310,16 @@ static void *lights_main(void *arg)
 			}
 			wait = 30;
 			if (done) { effect = 0; shown = 0; wait = 0; }
+		} else if (over) {
+			if (lights_open()) all(pp_lights_out(bat_colour, w.level > 3 ? w.level : 3));
+			wait = TICK_MS;
 		} else if (w.mode == PP_LIGHTS_OFF) {
-			if (L.n || L.loaded) lights_close();
+			if (w.low && bat == PP_LIGHTS_BAT_LOW && L.n) {
+				all(0); /* between two blinks: the driver stays */
+				wait = TICK_MS * 4;
+			} else if (L.n || L.loaded) {
+				lights_close();
+			}
 		} else if (lights_open()) {
 			switch (w.mode) {
 			case PP_LIGHTS_BREATHE: { /* up and down in 4 s, never dark */
@@ -312,6 +353,10 @@ static void *lights_main(void *arg)
 				all(pp_lights_out(pp_lights_pick(w.colour, w.accent), w.level));
 			}
 		}
+		if (watch) { /* the next look at the battery */
+			const int left = bat_next > now ? (int)(bat_next - now) : 0;
+			if (wait < 0 || wait > left) wait = left;
+		}
 		struct pollfd p[2] = { { .fd = g_wake, .events = POLLIN }, { .fd = events, .events = POLLIN } };
 		if (poll(p, 2, wait) <= 0) continue;
 		if (p[0].revents & POLLIN) {
@@ -323,7 +368,8 @@ static void *lights_main(void *arg)
 			w.accent = g_accent;
 			if (w.dark) { /* dark, whatever was playing */
 				w.mode = PP_LIGHTS_OFF;
-				w.cheevo = effect = 0;
+				w.cheevo = w.low = effect = 0;
+				if (w.dark & DARK_NIGHT) w.charge = 0;
 			}
 			pthread_mutex_unlock(&g_lock);
 			still = 0;
@@ -343,12 +389,12 @@ static void *lights_main(void *arg)
 void pp_lights_settings(const struct pp_settings *s)
 {
 	if (!pp_lights_present()) return;
-	const struct want w = { s->lights, s->light_colour, s->light_level, s->light_cheevo, 0, 0 };
+	const struct want w = { s->lights, s->light_colour, s->light_level, s->light_cheevo, s->light_low, s->light_charge, 0, 0 };
 	pthread_mutex_lock(&g_lock);
 	const int same = g_known && !memcmp(&w, &g_want, sizeof w);
 	g_want = w;
 	g_known = 1;
-	if (!g_thread && (w.mode != PP_LIGHTS_OFF || w.cheevo)) {
+	if (!g_thread && (w.mode != PP_LIGHTS_OFF || w.cheevo || w.low || w.charge)) {
 		pthread_t t;
 		pthread_attr_t a;
 		pthread_attr_init(&a);
