@@ -273,6 +273,14 @@ msgid "Achievement effect"
 msgstr ""
 
 #: src/core/settings.c
+msgid "Low battery"
+msgstr ""
+
+#: src/core/settings.c
+msgid "Charging"
+msgstr ""
+
+#: src/core/settings.c
 #, c-format
 msgid "%d s"
 msgstr ""
@@ -739,6 +747,14 @@ msgstr ""
 
 #: src/core/ui.c
 msgid "Needs One colour or Breathing"
+msgstr ""
+
+#: src/core/ui.c
+msgid "Blinks red"
+msgstr ""
+
+#: src/core/ui.c
+msgid "When plugged in, and while the screen is off"
 msgstr ""
 
 #: src/core/ui.c

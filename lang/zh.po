@@ -2807,3 +2807,19 @@ msgstr "按键灯"
 #: src/core/settings.c
 msgid "Menu colour"
 msgstr "菜单颜色"
+
+#: src/core/settings.c
+msgid "Low battery"
+msgstr "低电量"
+
+#: src/core/ui.c
+msgid "Blinks red"
+msgstr "红灯闪烁"
+
+#: src/core/ui.c
+msgid "When plugged in, and while the screen is off"
+msgstr "插入充电器时及屏幕关闭期间"
+
+#: src/core/settings.c
+msgid "Charging"
+msgstr "充电"

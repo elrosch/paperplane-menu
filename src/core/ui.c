@@ -148,6 +148,8 @@
 #define HINT_NEEDS_NIGHT      N_("Needs Night mode on Side switch")
 #define HINT_AMBIENT          N_("Follows the colours on the screen")
 #define HINT_NEEDS_COLOUR     N_("Needs One colour or Breathing")
+#define HINT_LIGHT_LOW        N_("Blinks red")
+#define HINT_LIGHT_CHARGE     N_("When plugged in, and while the screen is off")
 #define HINT_CHEEVO           N_("When you unlock an achievement")
 #define HINT_ONE_SYSTEM       N_("Only shows this system's games")
 #define HINT_VIDEO            N_("Plays preview video when selecting games")
@@ -542,7 +544,7 @@ static int settings_check(char *why, size_t whylen)
 	for (size_t i = 0; i < sizeof hints / sizeof hints[0]; i++)
 		PP_LAYOUT_RULE(pp_layout_cols_fit(pp_tr(hints[i]), FOOT_COLS - HINT_COLS), "Settings: a hint does not fit its line");
 	/* These in the smaller font where they need it (draw_settings), rather than all of Settings a step smaller. */
-	static const char *const what[] = { HINT_SIDE_SWITCH, HINT_NIGHT_WARMTH, HINT_NEEDS_NIGHT, HINT_AMBIENT, HINT_NEEDS_COLOUR, HINT_CHEEVO, HINT_RECENT, HINT_ONE_SYSTEM, HINT_VIDEO, HINT_NEEDS_VIDEO, HINT_CARD, HINT_TAP_TO_POWER,
+	static const char *const what[] = { HINT_SIDE_SWITCH, HINT_NIGHT_WARMTH, HINT_NEEDS_NIGHT, HINT_AMBIENT, HINT_NEEDS_COLOUR, HINT_CHEEVO, HINT_LIGHT_LOW, HINT_LIGHT_CHARGE, HINT_RECENT, HINT_ONE_SYSTEM, HINT_VIDEO, HINT_NEEDS_VIDEO, HINT_CARD, HINT_TAP_TO_POWER,
 	                                    HINT_PICO8, HINT_SEARCH };
 	for (size_t i = 0; i < sizeof what / sizeof what[0]; i++)
 		PP_LAYOUT_RULE(line_fits(pp_tr(what[i]), (FOOT_COLS - HINT_COLS) * BODY_CW), "Settings: a hint does not fit its line");
@@ -868,7 +870,7 @@ static const int g_tab_rows[PAGE_COUNT][ROWS_MAX] = {
 	{ SET_SCREEN_OFF, SET_SLEEP_AFTER, SET_SLEEP_POWEROFF, SET_POWER_BUTTON, SET_TAP_TO_POWER, ROW_END },
 	{ SET_CLOCK, SET_TIME_ZONE, ROW_TIME_AUTO, SET_LANGUAGE, ROW_END },
 	{ SET_EMULATOR, SET_EMULATOR + 1, SET_EMULATOR + 2, SET_EMULATOR + 3, SET_EMULATOR + 4, SET_EMULATOR + 5, ROW_END },
-	{ SET_LIGHTS, SET_LIGHT_COLOUR, SET_LIGHT_LEVEL, SET_LIGHT_CHEEVO, ROW_END },
+	{ SET_LIGHTS, SET_LIGHT_COLOUR, SET_LIGHT_LEVEL, SET_LIGHT_CHEEVO, SET_LIGHT_LOW, SET_LIGHT_CHARGE, ROW_END },
 };
 _Static_assert(PP_HK_COUNT + 3 <= ROWS_MAX, "the Hotkeys tab's rows and its ROW_END fit");
 _Static_assert(PP_EMU_SYSTEMS == 6, "a row for each system on the Emulators page");
@@ -989,6 +991,7 @@ static void log_settings_rows(void)
 		{ SET_SIDE_SWITCH, "side-switch" }, { SET_NIGHT_WARMTH, "night-warmth" },
 		{ ROW_PAGE(PAGE_LIGHTS), "lights-page" }, { SET_LIGHTS, "lights" }, { SET_LIGHT_COLOUR, "light-colour" },
 		{ SET_LIGHT_LEVEL, "light-level" }, { SET_LIGHT_CHEEVO, "light-cheevo" },
+		{ SET_LIGHT_LOW, "light-low" }, { SET_LIGHT_CHARGE, "light-charge" },
 		{ SET_BUTTON_SOUNDS, "button-sounds" }, { SET_SCREENSAVER_SOUND, "screensaver-sound" }, { SET_SCREENSAVER, "screensaver" },
 		{ SET_BRIGHTNESS, "brightness" }, { SET_SCREEN_OFF, "screen-off" }, { SET_SLEEP_AFTER, "sleep-after" },
 		{ SET_SLEEP_POWEROFF, "auto-off" }, { SET_POWER_BUTTON, "power-button" }, { SET_TAP_TO_POWER, "tap-to-power" },
@@ -4495,6 +4498,7 @@ static void draw_settings(void)
 	                  : kind == SET_TAP_TO_POWER ? HINT_TAP_TO_POWER : kind == SET_SEARCH_BUTTON ? HINT_SEARCH : kind == SET_SIDE_SWITCH ? HINT_SIDE_SWITCH
 	                  : kind == SET_NIGHT_WARMTH ? (pp_setting_locked(ui.set, SET_NIGHT_WARMTH) ? HINT_NEEDS_NIGHT : HINT_NIGHT_WARMTH)
 	                  : kind == SET_LIGHTS && ui.set->lights == PP_LIGHTS_AMBIENT ? HINT_AMBIENT : kind == SET_LIGHT_CHEEVO ? HINT_CHEEVO
+	                  : kind == SET_LIGHT_LOW ? HINT_LIGHT_LOW : kind == SET_LIGHT_CHARGE ? HINT_LIGHT_CHARGE
 	                  : kind == SET_LIGHT_COLOUR && pp_setting_locked(ui.set, SET_LIGHT_COLOUR) ? HINT_NEEDS_COLOUR
 	                  : (kind == SET_GAME_VIDEO_AUDIO || kind == SET_VIDEO_DELAY) && pp_setting_locked(ui.set, (enum pp_setting_id)kind) ? HINT_NEEDS_VIDEO
 	                  : kind == SET_SLEEP_AFTER ? (pp_setting_locked(ui.set, SET_SLEEP_AFTER) ? HINT_NEEDS_SCREEN_OFF : HINT_FROM_SCREEN_OFF)

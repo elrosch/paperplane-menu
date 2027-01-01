@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* PaperPlane menu: the lights around a device's buttons (the TrimUI Brick's: a bar at the top, F1 and F2, and L and R),
  * Settings > Button lights. One colour, breathing, all colours in turn, or ambient: the strongest colour of the picture on
- * the panel, whichever program draws it. And an effect when RetroAchievements unlocks an achievement.
+ * the panel, whichever program draws it. And an effect when RetroAchievements unlocks an achievement, red blinks for a low
+ * battery, and the charge: when the charger is plugged in, and for as long as it is while the screen is off.
  *
  * A thread of the menu's own at the lowest priority drives them, in games too, where the menu waits. It sleeps for good
  * while nothing moves, so one steady colour costs no processor time, and with the lights off their driver is not even
@@ -30,7 +31,7 @@ void pp_lights_settings(const struct pp_settings *s);
 void pp_lights_accent(uint32_t colour);
 /* Night mode (side_switch.h) is on: every light stays off, an unlock's effect too. Any thread. */
 void pp_lights_night(int on);
-/* The panel's light is on: with it off the lights are too. Any thread. */
+/* The panel's light is on: with it off the lights are too, but for the charge. Any thread. */
 void pp_lights_screen(int on);
 /* 1 when games are to be started with PP_LIGHTS_EVENT. */
 int pp_lights_wants_events(void);
@@ -46,6 +47,14 @@ uint32_t pp_lights_mix(uint32_t from, uint32_t to, int part);              /* pa
 uint32_t pp_lights_dominant(const uint32_t *px, int n);
 /* What is sent for a colour at a level 1..PP_LIGHTS_LEVEL_MAX: at most PP_LIGHTS_CEILING a channel, spaced as the eye sees. */
 uint32_t pp_lights_out(uint32_t colour, int level);
+/* What the battery has the lights show: low two red blinks every 10 seconds, critical a red pulse without end, charging an
+ * orange one, full a steady green. percent below 0: not known. */
+enum pp_lights_battery { PP_LIGHTS_BAT_NONE, PP_LIGHTS_BAT_LOW, PP_LIGHTS_BAT_CRITICAL, PP_LIGHTS_BAT_CHARGING, PP_LIGHTS_BAT_FULL };
+#define PP_LIGHTS_BAT_LOW_AT 15 /* the title bar's battery turns red there too (ui.c) */
+#define PP_LIGHTS_BAT_CRITICAL_AT 5
+enum pp_lights_battery pp_lights_battery_state(int percent, int plugged, int full);
+/* Its colour at a time. 0 when the lights are their own then (between low's blinks): *colour is not set. */
+int pp_lights_battery_show(enum pp_lights_battery state, uint64_t ms, uint32_t *colour);
 /* The effect ms after its start for light i of n: 'a' or 'm'. *done 1 once it is over. */
 uint32_t pp_lights_effect(int kind, int ms, int i, int n, int *done);
 

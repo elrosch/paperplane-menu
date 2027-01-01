@@ -2830,3 +2830,19 @@ msgstr "Luzes dos botões"
 #: src/core/settings.c
 msgid "Menu colour"
 msgstr "Cor do menu"
+
+#: src/core/settings.c
+msgid "Low battery"
+msgstr "Bateria fraca"
+
+#: src/core/ui.c
+msgid "Blinks red"
+msgstr "Pisca em vermelho"
+
+#: src/core/ui.c
+msgid "When plugged in, and while the screen is off"
+msgstr "Ao conectar o carregador e com a tela apagada"
+
+#: src/core/settings.c
+msgid "Charging"
+msgstr "Carregamento"

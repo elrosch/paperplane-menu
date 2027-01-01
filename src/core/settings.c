@@ -47,7 +47,7 @@ void pp_settings_defaults(struct pp_settings *s)
 	s->night_brightness = PP_NIGHT_BRIGHTNESS_DEFAULT;
 	s->lights = PP_LIGHTS_BREATHE; /* in the menu's colour: light_colour 0 */
 	s->light_level = PP_LIGHT_LEVEL_DEFAULT;
-	s->light_cheevo = 1;
+	s->light_cheevo = s->light_low = s->light_charge = 1;
 	s->screen_off_s = 300;
 	s->sleep_after_s = 60;
 	s->sleep_poweroff_s = 900;
@@ -231,6 +231,10 @@ static int parse_line(struct pp_settings *s, char *line)
 		if (parse_int(v, &n) && n >= 1 && n <= PP_LIGHTS_LEVEL_MAX) s->light_level = (int)n;
 	} else if (!strcmp(k, "light_cheevo")) {
 		if (parse_int(v, &n) && (n == 0 || n == 1)) s->light_cheevo = (int)n;
+	} else if (!strcmp(k, "light_low")) {
+		if (parse_int(v, &n) && (n == 0 || n == 1)) s->light_low = (int)n;
+	} else if (!strcmp(k, "light_charge")) {
+		if (parse_int(v, &n) && (n == 0 || n == 1)) s->light_charge = (int)n;
 	} else if (!strcmp(k, "screen_off_s")) {
 		if (parse_int(v, &n) && (n == 0 || (n >= 5 && n <= 86400))) s->screen_off_s = (int)n;
 	} else if (!strcmp(k, "sleep_after_s")) {
@@ -413,6 +417,10 @@ int pp_settings_format(const struct pp_settings *s, char *out, size_t len)
 		n += snprintf(out + n, len - (size_t)n, "light_level=%d\n", s->light_level);
 	if (!s->light_cheevo && (size_t)n < len)
 		n += snprintf(out + n, len - (size_t)n, "light_cheevo=0\n");
+	if (!s->light_low && (size_t)n < len)
+		n += snprintf(out + n, len - (size_t)n, "light_low=0\n");
+	if (!s->light_charge && (size_t)n < len)
+		n += snprintf(out + n, len - (size_t)n, "light_charge=0\n");
 	if (s->search_button != SEARCH_X && (size_t)n < len)
 		n += snprintf(out + n, len - (size_t)n, "search_button=%s\n", s->search_button == SEARCH_SELECT ? "select" : "off");
 	for (int k = 0; k < PP_EMU_SYSTEMS && (size_t)n < len; k++) {
@@ -461,6 +469,7 @@ const char *pp_setting_label(enum pp_setting_id id)
 		N_("Side switch"), N_("Night warmth"),
 		N_("Search games"),
 		N_("Lights"), N_("Light colour"), N_("Light brightness"), N_("Achievement effect"),
+		N_("Low battery"), N_("Charging"),
 	};
 	if (id < SET_EMULATOR) return pp_tr(labels[id]);
 	for (int i = 0; id < SET_COUNT && i < pp_system_count; i++)
@@ -620,6 +629,8 @@ void pp_setting_value(const struct pp_settings *s, enum pp_setting_id id, char *
 		break;
 	case SET_LIGHT_LEVEL: snprintf(out, len, "%d", s->light_level); break;
 	case SET_LIGHT_CHEEVO: snprintf(out, len, "%s", s->light_cheevo ? T("On") : T("Off")); break;
+	case SET_LIGHT_LOW: snprintf(out, len, "%s", s->light_low ? T("On") : T("Off")); break;
+	case SET_LIGHT_CHARGE: snprintf(out, len, "%s", s->light_charge ? T("On") : T("Off")); break;
 	case SET_SCREEN_OFF:
 		if (s->screen_off_s == 0) snprintf(out, len, "%s", T("Never"));
 		else duration(s->screen_off_s, out, len);
@@ -835,6 +846,8 @@ int pp_setting_step(struct pp_settings *s, enum pp_setting_id id, int dir)
 	case SET_NIGHT_WARMTH: return step_range(&s->night_warmth, 1, PP_NIGHT_WARMTH_MAX, 1, dir);
 	case SET_LIGHT_LEVEL: return step_range(&s->light_level, 1, PP_LIGHTS_LEVEL_MAX, 1, dir);
 	case SET_LIGHT_CHEEVO: s->light_cheevo = !s->light_cheevo; return 1;
+	case SET_LIGHT_LOW: s->light_low = !s->light_low; return 1;
+	case SET_LIGHT_CHARGE: s->light_charge = !s->light_charge; return 1;
 	case SET_SCREENSAVER_SOUND: return step_range(&s->screensaver_sound, 0, PP_SAVER_SOUND_MAX, 1, dir);
 	case SET_TIME_ZONE: return step_range(&s->time_zone, 0, pp_zone_count - 1, 1, dir); /* stops at the ends */
 	case SET_RESUME_GAME: s->resume_game = !s->resume_game; return 1;

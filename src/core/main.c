@@ -944,7 +944,8 @@ static void apply_setting(enum pp_setting_id id)
 		pp_side_switch_settings(&g_set);
 		break;
 	case SET_SIDE_SWITCH: case SET_NIGHT_WARMTH: pp_side_switch_settings(&g_set); break;
-	case SET_LIGHTS: case SET_LIGHT_COLOUR: case SET_LIGHT_LEVEL: case SET_LIGHT_CHEEVO: pp_lights_settings(&g_set); break;
+	case SET_LIGHTS: case SET_LIGHT_COLOUR: case SET_LIGHT_LEVEL: case SET_LIGHT_CHEEVO: case SET_LIGHT_LOW:
+	case SET_LIGHT_CHARGE: pp_lights_settings(&g_set); break;
 	case SET_SCREEN_OFF: case SET_SLEEP_AFTER: case SET_SCREENSAVER:
 		pp_idle_configure(&g_idle, g_set.screen_off_s, g_set.sleep_after_s, g_set.screensaver_s);
 		break;

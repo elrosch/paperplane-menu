@@ -104,6 +104,37 @@ uint32_t pp_lights_out(uint32_t colour, int level)
 	return rgb(out[0], out[1], out[2]);
 }
 
+enum pp_lights_battery pp_lights_battery_state(int percent, int plugged, int full)
+{
+	if (plugged) return full || percent >= 100 ? PP_LIGHTS_BAT_FULL : PP_LIGHTS_BAT_CHARGING;
+	if (percent < 0 || percent > PP_LIGHTS_BAT_LOW_AT) return PP_LIGHTS_BAT_NONE;
+	return percent <= PP_LIGHTS_BAT_CRITICAL_AT ? PP_LIGHTS_BAT_CRITICAL : PP_LIGHTS_BAT_LOW;
+}
+
+/* Up and down once in a period, from a quarter to full. */
+static uint32_t pulse(uint32_t c, int at, int period)
+{
+	const int half = period / 2, up = at < half ? at : period - at;
+	return pp_lights_mix(0, c, 64 + up * 192 / half);
+}
+
+int pp_lights_battery_show(enum pp_lights_battery state, uint64_t ms, uint32_t *colour)
+{
+	const uint32_t red = 0xff0000, orange = 0xff7000, green = 0x00ff00;
+	switch (state) {
+	case PP_LIGHTS_BAT_LOW: {
+		const int at = (int)(ms % 10000);
+		if (at >= 1600) return 0;
+		*colour = at % 800 < 400 ? red : 0;
+		return 1;
+	}
+	case PP_LIGHTS_BAT_CRITICAL: *colour = pulse(red, (int)(ms % 2000), 2000); return 1;
+	case PP_LIGHTS_BAT_CHARGING: *colour = pulse(orange, (int)(ms % 4000), 4000); return 1;
+	case PP_LIGHTS_BAT_FULL: *colour = green; return 1;
+	default: return 0;
+	}
+}
+
 uint32_t pp_lights_effect(int kind, int ms, int i, int n, int *done)
 {
 	const uint32_t gold = 0xffa000;
