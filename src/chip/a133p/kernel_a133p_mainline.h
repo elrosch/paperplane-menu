@@ -41,6 +41,9 @@
 #define PP_A133P_GAMMA_GAIN "/sys/bus/platform/devices/6511000.lcd-controller/gamma_gain"
 /* The gains for warmth 0 to 10 (clamped): less green and much less blue, to 55% and 12% of their light at 10. */
 void pp_a133p_night_gains(int warmth, int gain[3]);
+/* The Brick's backlight stays bright at its shortest pulse, so the picture itself is darkened at brightness 1 to 3: the
+ * gain on all three colours in 1/256, about 5%, 13% and 36% of the light; 256 from 4 on. Night mode's comes on top. */
+int pp_a133p_dim(int level);
 
 /* ---- sound ---- */
 
