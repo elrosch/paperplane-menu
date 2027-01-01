@@ -126,6 +126,8 @@ void test_side_switch(void)
 
 	/* The gains: none at 0, never more than 1, always warmer. */
 	int before[3], gain[3];
+	for (int l = 2; l <= 10; l++) CHECK(pp_a133p_dim(l) >= pp_a133p_dim(l - 1));
+	CHECK(pp_a133p_dim(0) == pp_a133p_dim(1) && pp_a133p_dim(1) >= 64 && pp_a133p_dim(4) == 256 && pp_a133p_dim(10) == 256);
 	pp_a133p_night_gains(0, before);
 	CHECK(before[0] == 256 && before[1] == 256 && before[2] == 256);
 	for (int w = 1; w <= PP_NIGHT_WARMTH_MAX; w++) {

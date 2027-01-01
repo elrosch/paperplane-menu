@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -47,16 +48,36 @@ void pp_a133p_night_gains(int warmth, int gain[3])
 	gain[2] = blue[warmth];
 }
 
-void pp_a133p_night_set(int warmth)
+int pp_a133p_dim(int level)
 {
+	static const short dim[] = { 96, 140, 190 };
+	return level < 1 ? dim[0] : level <= 3 ? dim[level - 1] : 256;
+}
+
+/* Both are kept: a change of one is written with the other's last. The keys' thread and the menu's come here. */
+static void gains_set(int warmth, int level)
+{
+	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+	static int warm, light = 10, was[3] = { -1, -1, -1 };
 	int gain[3], rc = 0;
 	char text[32];
-	pp_a133p_night_gains(warmth, gain);
-	const int n = snprintf(text, sizeof text, "%d %d %d\n", gain[0], gain[1], gain[2]);
+	pthread_mutex_lock(&lock);
+	if (warmth >= 0) warm = warmth;
+	if (level >= 0) light = level;
+	pp_a133p_night_gains(warm, gain);
+	for (int i = 0; i < 3; i++) gain[i] = gain[i] * pp_a133p_dim(light) / 256;
+	if (memcmp(gain, was, sizeof gain)) {
+		const int n = snprintf(text, sizeof text, "%d %d %d\n", gain[0], gain[1], gain[2]);
 #ifndef PP_HOST
-	const int fd = open(PP_A133P_GAMMA_GAIN, O_WRONLY | O_CLOEXEC);
-	if (fd < 0 || write(fd, text, (size_t)n) != n) rc = -errno;
-	if (fd >= 0) close(fd);
+		const int fd = open(PP_A133P_GAMMA_GAIN, O_WRONLY | O_CLOEXEC);
+		if (fd < 0 || write(fd, text, (size_t)n) != n) rc = -errno;
+		if (fd >= 0) close(fd);
 #endif
-	pp_log_event("night", "warmth=%d gains='%.*s' rc=%d", warmth, n - 1, text, rc);
+		if (!rc) memcpy(was, gain, sizeof gain);
+		pp_log_event("gains", "warmth=%d level=%d gains='%.*s' rc=%d", warm, light, n - 1, text, rc);
+	}
+	pthread_mutex_unlock(&lock);
 }
+
+void pp_a133p_night_set(int warmth) { gains_set(warmth < 0 ? 0 : warmth, -1); }
+void pp_a133p_light_set(int level) { gains_set(-1, level < 0 ? 0 : level); }
