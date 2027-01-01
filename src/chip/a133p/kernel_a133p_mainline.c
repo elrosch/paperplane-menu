@@ -36,6 +36,15 @@ void pp_a133p_performance_on(void)
 	pp_log_event("cpu_clock", "governor=schedutil rc=%d min_khz=%d rc=%d", gov, PP_A133P_CPU_MIN_KHZ, min);
 }
 
+void pp_a133p_cpu_game_top(int on)
+{
+	static int held;
+	if (!on == !held) return;
+	const int rc = cpufreq_write("scaling_governor", on ? "performance\n" : "schedutil\n");
+	held = on && !rc;
+	pp_log_event("cpu_game_top", "on=%d rc=%d", on, rc);
+}
+
 void pp_a133p_night_gains(int warmth, int gain[3])
 {
 	/* Light 1 - 0.045 w for green, 1 - 0.088 w for blue; the values sent are its 1/2.2nd power, in 1/256. */

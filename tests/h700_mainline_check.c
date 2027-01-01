@@ -3518,6 +3518,7 @@ void pp_a133p_night_set(int warmth) { (void)warmth; }
 void pp_a133p_performance_on(void) { }
 void pp_lights_screen(int on) { (void)on; }
 void pp_a133p_light_set(int level) { (void)level; }
+void pp_a133p_cpu_game_top(int on) { (void)on; }
 
 int main(void)
 {

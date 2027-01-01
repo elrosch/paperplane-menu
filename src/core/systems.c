@@ -179,6 +179,26 @@ const char *pp_system_title(const struct pp_system *sys)
  * PPSSPP hands over a whole game frame's sound at a time, 33 ms for a game drawn at 30 frames a second, and with a
  * GL context it mixes on its own thread, so one heavy frame plus a wait for the display can run a buffer
  * of 46 ms dry (choppy sound in heavy 3D games). The sound lags the picture by up to 128 ms. */
+/* One option's line in text gets another value, when it is there. */
+static void option_set(char *text, size_t len, const char *key, const char *value)
+{
+	char *at = strstr(text, key), *from = at ? strchr(at, '"') : NULL, *to = from ? strchr(from + 1, '"') : NULL;
+	if (!to || strlen(text) + strlen(value) >= len) return;
+	memmove(from + 1 + strlen(value), to, strlen(to) + 1);
+	memcpy(from + 1, value, strlen(value));
+}
+
+void pp_options_for_chip(const struct pp_system *sys, const char *options, int a133p, char *out, size_t len)
+{
+	snprintf(out, len, "%s", options);
+	if (!a133p || strcmp(sys->key, "N64")) return;
+	/* The PowerVR GE8300: 512x384 is full speed in Ocarina of Time and 640x480 is not, and it is half the Brick's screen
+	 * both ways. Mupen64Plus-Next's copy of each picture back to the console's memory waits for the GPU, 65 ms each. */
+	option_set(out, len, "parallel-n64-screensize", "512x384");
+	option_set(out, len, "mupen64plus-43screensize", "320x240");
+	option_set(out, len, "mupen64plus-EnableCopyColorToRDRAM", "Off");
+}
+
 const char *pp_system_ra_settings(const struct pp_system *sys)
 {
 	if (!strcmp(sys->key, "DC")) return "audio_driver = \"alsathread\"\n";
