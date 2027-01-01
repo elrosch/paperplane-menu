@@ -109,9 +109,15 @@
       ]
     ],
     "sticks_why": [
-      "# No sticks."
+      "# No sticks: joydev axes 0 X and 1 Y are the D-pad while D-pad as stick (Settings > Hotkeys) is on, + right",
+      "# and down."
     ],
-    "axes": [],
+    "axes": [
+      ["l_x_plus", "+0"],
+      ["l_x_minus", "-0"],
+      ["l_y_plus", "+1"],
+      ["l_y_minus", "-1"]
+    ],
     "hotkey_why": [
       "# Menu is the hotkey, as on the H700 models, with the same buttons."
     ],
@@ -197,6 +203,7 @@
       "  Menu+Start back to the menu. Menu+L2 save state. Menu+R2 load state.",
       "  Menu+Select pause and switch between recent games (B goes back to the game).",
       "  Menu+R1 fast forward (hold). Menu+L1 fast forward on or off. Menu+Left/Right state slot.",
+      "  Menu+A D-pad as left stick, on or off (N64, Dreamcast, PSP, PS1, Ports).",
       "  Menu+Y FPS on or off. Settings, Hotkeys changes these buttons.",
       "  Menu+X RetroArch's menu (Menu+X again, or Resume, to go back to the game). Settings changed",
       "  there are kept only after Main Menu > Configuration File > Save Current Configuration."
