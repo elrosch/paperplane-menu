@@ -1947,9 +1947,11 @@ static const char *write_runtime_cfg(const struct pp_launch_req *req)
 	 * between the two waits for the other's work, twice a frame (9 ms of 50 in The Legend of Zelda: Ocarina of Time). */
 	if (sys && pp_on_a133p() && !strcmp(sys->key, "N64"))
 		n += snprintf(text + n, sizeof text - (size_t)n, "video_driver = \"gl\"\nvideo_vsync = \"false\"\naudio_latency = \"128\"\n");
-	/* SwanStation there: the start of a game, with the BIOS's intro, has the shaders and the recompiler at work at once. */
+	/* SwanStation there. The CRT shader takes longer than a 60th of a second where the picture is 640x480, as in the
+	 * BIOS's intro: drawn on a thread of its own, a picture is left out then, and the game and its sound go on. */
 	if (sys && pp_on_a133p() && g_game_emu && !strcmp(g_game_emu->word, "swanstation"))
-		n += snprintf(text + n, sizeof text - (size_t)n, "audio_latency = \"128\"\n");
+		n += snprintf(text + n, sizeof text - (size_t)n,
+		              "video_threaded = \"true\"\naudio_latency = \"128\"\n");
 	/* The panel's mounting, as the menu draws it (g_rot180: pp_rotate=0 on the kernel command line). The
 	 * frontend's retroarch.cfg and retroarch-protected.cfg turn the picture for this platform's built-in
 	 * mounting (chip.h rot180: the V4's video_rotation 2); a device whose word says otherwise (the
