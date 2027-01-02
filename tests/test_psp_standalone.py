@@ -206,7 +206,7 @@ class TestPspEmulatorRow(Psp):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         rows = self.rows(r.stdout)
         self.assertEqual(rows[rows.index("game-switcher") + 1:rows.index("game-switcher") + 4], ["focus", "emulators", "diag-logs"])
-        self.assertEqual(self.page(r.stdout), ["emulator-gba", "emulator-snes", "emulator-n64", "emulator-psp", "emulator-amiga", "emulator-nds"])
+        self.assertEqual(self.page(r.stdout), ["emulator-gba", "emulator-snes", "emulator-n64", "emulator-psp", "emulator-amiga", "emulator-nds", "emulator-psx"])
         downs = "press DOWN\n" * rows.index("emulators") + "press A\n" + "press UP\n" * 3
         r = self.go("wait\nwaitall\npress START\n" + downs + "snap psp-row\npress RIGHT\nwaitlog settings_saved\n"
                     "snap psp-row-retroarch\nquit\n")

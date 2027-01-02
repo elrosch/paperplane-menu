@@ -53,6 +53,9 @@ void test_emulators(void)
 	};
 	for (size_t i = 0; i < sizeof loose / sizeof loose[0]; i++) CHECK_STR(pp_core_name(pp_loose_core(loose[i][0])), loose[i][1]);
 	CHECK(!pp_loose_core("PORTS") && !pp_loose_core("AMIGA") && !pp_loose_core("NDS")); /* their cores had folders from the start */
+	/* PlayStation: Hardcore only in the core RetroAchievements takes it from, which has the processor at its top speed. */
+	CHECK(pp_emu_row("PS", 0)->flags == PP_EMU_F_CASUAL && !strcmp(pp_emu_row("PS", 0)->word, "pcsx"));
+	CHECK(pp_emu_find("PS", "swanstation")->flags == PP_EMU_F_CPU_TOP && !pp_emu_row("PS", 2));
 	/* An emulator with options of its own is not its system's first. */
 	for (int k = 0; k < PP_EMU_SYSTEMS; k++) CHECK(!pp_emu_row(pp_emu_system(k), 0)->options);
 	for (int i = 0; i < pp_system_count; i++) CHECK(!pp_systems[i].core || *pp_core_name(pp_systems[i].core));

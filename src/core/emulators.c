@@ -10,6 +10,7 @@ static const char *const ex_arqgba[] = { "gba", "bin", NULL };
 static const char *const ex_supafaust[] = { "sfc", "smc", "swc", "fig", NULL };
 static const char *const ex_arqsnes[] = { "sfc", "smc", "bs", "st", NULL };
 
+static const char *const ex_swanstation[] = { "cue", "chd", "pbp", "m3u", "img", "iso", "exe", NULL };
 static const char *const ex_arqm68k[] = { "adf", "ipf", "lha", "cue", "ccd", "chd", "iso", "mds", "m3u", "7z", NULL };
 
 /* Drawn at the console's size and scaled up by the GPU. Names and values: the core's
@@ -41,6 +42,13 @@ static const char *const ex_arqm68k[] = { "adf", "ipf", "lha", "cue", "ccd", "ch
 	"arq_m68k_key_r = \"F1\"\n" \
 	"arq_m68k_key_start = \"Return\"\n"
 
+/* The console's own resolution, drawn by the processor on a second thread: on the PowerVR GE8300 the core's Vulkan renderer
+ * reaches half the speed, as each of a picture's many parts is a render pass of its own. Names and values:
+ * the core's src/libretro/libretro_core_options.h. */
+#define SWANSTATION_OPTIONS \
+	"swanstation_GPU_Renderer = \"Software\"\n" \
+	"swanstation_GPU_UseThread = \"true\"\n"
+
 static const struct pp_emulator g_rows[] = {
 	{ "GBA",   "mgba",       "mGBA",               "mgba_libretro.so",               ex_mgba,      0, NULL },
 	{ "GBA",   "gpsp",       "gpSP",               "gpsp_libretro.so",               NULL,         0, NULL },
@@ -56,6 +64,10 @@ static const struct pp_emulator g_rows[] = {
 	{ "AMIGA", "arqm68k",    "arqM68K",            "arq_m68k_libretro.so",           ex_arqm68k,   0, ARQM68K_OPTIONS },
 	{ "NDS",   "dsperate",   "DSperate",           "dsperate_libretro.so",           NULL,         PP_EMU_F_CASUAL, NULL },
 	{ "NDS",   "arqnds",     "arqNDS",             "arq_nds_libretro.so",            NULL,         PP_EMU_F_CASUAL, "arq_nds_layout = \"large-small\"\n" },
+	/* RetroAchievements has not taken Hardcore unlocks from PCSX-ReARMed since July 2025: its memory is laid out in
+	 * another way than in the cores the achievements are made with. */
+	{ "PS",    "pcsx",       "PCSX-ReARMed",       "pcsx_rearmed_libretro.so",       NULL,         PP_EMU_F_CASUAL, NULL },
+	{ "PS",    "swanstation", "SwanStation",       "swanstation_libretro.so",        ex_swanstation, PP_EMU_F_CPU_TOP, SWANSTATION_OPTIONS },
 };
 #define ROWS ((int)(sizeof g_rows / sizeof g_rows[0]))
 
@@ -140,6 +152,7 @@ static const struct {
 	{ "arq_m68k_libretro.so",           "arqM68K",           "" },
 	{ "dsperate_libretro.so",           "DSperate",          "" },
 	{ "arq_nds_libretro.so",            "arqNDS",            "" },
+	{ "swanstation_libretro.so",        "SwanStation",       "" },
 };
 #define CORES (sizeof g_cores / sizeof g_cores[0])
 

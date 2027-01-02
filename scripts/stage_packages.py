@@ -45,7 +45,7 @@ CORES = [("gpsp_libretro.so", "libretro-gpsp"), ("gambatte_libretro.so", "libret
          ("arq_snes_libretro.so", "libretro-arqsnes"), ("mednafen_supafaust_libretro.so", "libretro-supafaust"),
          ("mupen64plus_next_libretro.so", "libretro-mupen64plus-next"), ("puae2021_libretro.so", "libretro-puae2021"),
          ("arq_m68k_libretro.so", "libretro-arqm68k"), ("dsperate_libretro.so", "libretro-dsperate"),
-         ("arq_nds_libretro.so", "libretro-arqnds")]
+         ("arq_nds_libretro.so", "libretro-arqnds"), ("swanstation_libretro.so", "libretro-swanstation")]
 CORE_ORDER = [f for f, _ in CORES]
 CORE_PACKAGE = dict(CORES)
 # The name each core gives RetroArch (retro_get_system_info's library_name): RetroArch looks for the core's own
@@ -64,7 +64,7 @@ CORE_LIBRARY_NAME = {"gpsp_libretro.so": "gpSP", "gambatte_libretro.so": "Gambat
                      "arq_snes_libretro.so": "arqSNES", "mednafen_supafaust_libretro.so": "Beetle Supafaust",
                      "mupen64plus_next_libretro.so": "Mupen64Plus-Next", "puae2021_libretro.so": "PUAE 2021",
                      "arq_m68k_libretro.so": "arqM68K", "dsperate_libretro.so": "DSperate",
-                     "arq_nds_libretro.so": "arqNDS"}
+                     "arq_nds_libretro.so": "arqNDS", "swanstation_libretro.so": "SwanStation"}
 # A core's files for the image's system folder, from its package: the archive, staged into the chip's SYSTEM_OUT, whose
 # files the packer puts under system/ (/frontend/paperplane/system on the image). FinalBurn Neo's: its sets' names and
 # high score file (the menu's setnames.c, main.c hiscore_file); PPSSPP's: RetroArch's system folder for PSP (systems.c

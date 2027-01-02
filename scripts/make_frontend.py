@@ -109,8 +109,9 @@ SHADER_PRESET = b'#reference "../shaders/paperplane-default.glslp"\n'
 # GPU; a core not named here has sharp-bilinear, as every core has on the other chips. SLANG_FOLDERS: a system of the
 # other kind that shares the core, by its games' folder (RetroArch looks for <name>/<folder>.slangp first).
 CRT, LCD = "crt-royale-lite", "lcd-grid"
+CRT_PS1 = "crt-royale-lite-ps1"  # as much work at 640x480 as at 320x240
 SLANG_PRESETS = {
-    "FCEUmm": CRT, "Snes9x": CRT, "Beetle Supafaust": CRT, "PCSX-ReARMed": CRT, "PicoDrive": CRT,
+    "FCEUmm": CRT, "Snes9x": CRT, "Beetle Supafaust": CRT, "PCSX-ReARMed": CRT_PS1, "SwanStation": CRT_PS1, "PicoDrive": CRT,
     "Beetle PCE Fast": CRT, "Stella": CRT, "FinalBurn Neo": CRT, "PUAE 2021": CRT, "arqM68K": CRT,
     "mGBA": "lcd-grid-gba", "gpSP": "lcd-grid-gba", "Gambatte": LCD, "RACE": LCD, "Beetle WonderSwan": LCD,
     "Potator": LCD, "Handy": LCD, "PokeMini": LCD,

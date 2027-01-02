@@ -7884,7 +7884,7 @@ V4_SETTINGS = ["tab-general", "volume", "brightness", "time", "power", "button-s
                "tab-apps", "files", "[xfer]", "ra-menu", "ra-reset", "input-test",
                "page-power", "screen-off", "sleep-after", "auto-off", "power-button",
                "page-time", "clock", "time-zone", "[time-auto]", "language",
-               "page-emulators", "emulator-gba", "emulator-snes", "emulator-n64", "emulator-amiga", "emulator-nds"]
+               "page-emulators", "emulator-gba", "emulator-snes", "emulator-n64", "emulator-amiga", "emulator-nds", "emulator-psx"]
 
 
 def to_setting(rows, name):
@@ -12532,7 +12532,7 @@ class TestSubmenus(SettingsCase):
         self.assertEqual(rows[rows.index("page-power") + 1:rows.index("page-time")],
                          ["screen-off", "sleep-after", "auto-off", "power-button"])
         self.assertEqual(rows[rows.index("page-time") + 1:rows.index("page-emulators")], ["clock", "time-zone", "language"])
-        self.assertEqual(rows[rows.index("page-emulators") + 1:], ["emulator-gba", "emulator-snes", "emulator-n64", "emulator-amiga", "emulator-nds"])
+        self.assertEqual(rows[rows.index("page-emulators") + 1:], ["emulator-gba", "emulator-snes", "emulator-n64", "emulator-amiga", "emulator-nds", "emulator-psx"])
 
     def test_b_and_start_go_back_to_the_row_and_the_shoulders_do_nothing(self):
         for page in ("power", "time", "emulators"):

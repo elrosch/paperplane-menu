@@ -600,7 +600,7 @@ class TestSettingsRows(Ports, WifiBase):
                "tab-apps", "files", "xfer", "portmaster", "ra-menu", "ra-reset", "input-test",
                "page-power", "screen-off", "sleep-after", "auto-off", "power-button",
                "page-time", "clock", "time-zone", "time-auto", "language",
-               "page-emulators", "emulator-gba", "emulator-snes", "emulator-n64", "emulator-amiga", "emulator-nds"]
+               "page-emulators", "emulator-gba", "emulator-snes", "emulator-n64", "emulator-amiga", "emulator-nds", "emulator-psx"]
 
     def rows(self, extra=None, rtc1=True):
         if rtc1:  # Power off delay's wake alarm (sleep_h700.c pp_autopoweroff_available)

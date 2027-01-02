@@ -869,11 +869,11 @@ static const int g_tab_rows[PAGE_COUNT][ROWS_MAX] = {
 	{ ROW_FILES, ROW_XFER, ROW_SCRAPER, ROW_ROMM, ROW_CHEEVOS, ROW_PORTMASTER, ROW_PICO8, ROW_RA_MENU, ROW_RA_RESET, ROW_INPUT_TEST, ROW_END },
 	{ SET_SCREEN_OFF, SET_SLEEP_AFTER, SET_SLEEP_POWEROFF, SET_POWER_BUTTON, SET_TAP_TO_POWER, ROW_END },
 	{ SET_CLOCK, SET_TIME_ZONE, ROW_TIME_AUTO, SET_LANGUAGE, ROW_END },
-	{ SET_EMULATOR, SET_EMULATOR + 1, SET_EMULATOR + 2, SET_EMULATOR + 3, SET_EMULATOR + 4, SET_EMULATOR + 5, ROW_END },
+	{ SET_EMULATOR, SET_EMULATOR + 1, SET_EMULATOR + 2, SET_EMULATOR + 3, SET_EMULATOR + 4, SET_EMULATOR + 5, SET_EMULATOR + 6, ROW_END },
 	{ SET_LIGHTS, SET_LIGHT_COLOUR, SET_LIGHT_LEVEL, SET_LIGHT_CHEEVO, SET_LIGHT_LOW, SET_LIGHT_CHARGE, ROW_END },
 };
 _Static_assert(PP_HK_COUNT + 3 <= ROWS_MAX, "the Hotkeys tab's rows and its ROW_END fit");
-_Static_assert(PP_EMU_SYSTEMS == 6, "a row for each system on the Emulators page");
+_Static_assert(PP_EMU_SYSTEMS == 7, "a row for each system on the Emulators page");
 #define SET_SEL (ui.tab_sel[ui.set_tab])
 #define SET_TOP (ui.tab_top[ui.set_tab])
 
@@ -998,7 +998,7 @@ static void log_settings_rows(void)
 		{ SET_RESUME_GAME, "resume-game" },
 		{ SET_GAME_SWITCHER, "game-switcher" }, { SET_FOCUS, "focus" }, { ROW_PAGE(PAGE_EMULATORS), "emulators" },
 		{ SET_EMULATOR, "emulator-gba" }, { SET_EMULATOR + 1, "emulator-snes" }, { SET_EMULATOR + 2, "emulator-n64" },
-		{ SET_EMULATOR + 3, "emulator-psp" }, { SET_EMULATOR + 4, "emulator-amiga" }, { SET_EMULATOR + 5, "emulator-nds" },
+		{ SET_EMULATOR + 3, "emulator-psp" }, { SET_EMULATOR + 4, "emulator-amiga" }, { SET_EMULATOR + 5, "emulator-nds" }, { SET_EMULATOR + 6, "emulator-psx" },
 		{ SET_SEARCH_BUTTON, "search-button" },
 		{ SET_CLOCK, "clock" }, { SET_TIME_ZONE, "time-zone" }, { ROW_TIME_AUTO, "time-auto" }, { SET_DIAG_LOGS, "diag-logs" },
 		{ SET_GAME_VIDEO, "game-video" }, { SET_GAME_VIDEO_AUDIO, "game-video-audio" }, { SET_VIDEO_DELAY, "video-delay" },

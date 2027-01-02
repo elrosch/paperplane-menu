@@ -1947,6 +1947,9 @@ static const char *write_runtime_cfg(const struct pp_launch_req *req)
 	 * between the two waits for the other's work, twice a frame (9 ms of 50 in The Legend of Zelda: Ocarina of Time). */
 	if (sys && pp_on_a133p() && !strcmp(sys->key, "N64"))
 		n += snprintf(text + n, sizeof text - (size_t)n, "video_driver = \"gl\"\nvideo_vsync = \"false\"\naudio_latency = \"128\"\n");
+	/* SwanStation there: the start of a game, with the BIOS's intro, has the shaders and the recompiler at work at once. */
+	if (sys && pp_on_a133p() && g_game_emu && !strcmp(g_game_emu->word, "swanstation"))
+		n += snprintf(text + n, sizeof text - (size_t)n, "audio_latency = \"128\"\n");
 	/* The panel's mounting, as the menu draws it (g_rot180: pp_rotate=0 on the kernel command line). The
 	 * frontend's retroarch.cfg and retroarch-protected.cfg turn the picture for this platform's built-in
 	 * mounting (chip.h rot180: the V4's video_rotation 2); a device whose word says otherwise (the
@@ -3649,7 +3652,7 @@ static void run_game(const struct pp_launch_req *req)
 		pp_log_event("game_prepare", "gpu=%s gpu_rc=%d gpu_wait_ms=%llu since_game_exit_ms=%lld", gpu, grc,
 		             (unsigned long long)waited, g_last_game_exit ? (long long)(pp_now_ms() - g_last_game_exit) : -1LL);
 	}
-	if (req && req->sys && (req->sys->flags & PP_SYS_F_SLOW_START)) pp_cpu_game_top(1);
+	if (req && req->sys && ((req->sys->flags & PP_SYS_F_SLOW_START) || (g_game_emu && (g_game_emu->flags & PP_EMU_F_CPU_TOP)))) pp_cpu_game_top(1);
 	if (req && req->sys && (req->sys->flags & PP_SYS_F_GPU_TOP)) pp_gpu_game_top(1); /* kernel_mainline.h */
 #ifdef PP_GPU_GAME_LOG
 	pp_gpu_game_log("launch"); /* test boots, after the GPU's modules, whose devfreq device it reads (kernel_mainline.h) */

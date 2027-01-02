@@ -121,7 +121,7 @@ void test_recent(void)
 	         "game=/r/b\nsystem=PSP\nstate=/s/b\nframe=none\nemulator=standalone\nemulator=standalone\nplayed_at=1\n"
 	         "game=/r/d\nsystem=GBA\nstate=/s/d\nframe=none\nemulator=standalone\nplayed_at=1\n"
 	         "game=/r/e\nsystem=PSP\nstate=/s/e\nframe=none\nplayed_at=1\n"
-	         "game=/r/f\nsystem=PS\nstate=/s/f\nframe=none\nplayed_at=1\n"
+	         "game=/r/f\nsystem=MD\nstate=/s/f\nframe=none\nplayed_at=1\n"
 	         "game=/r/c\nsystem=PSP\nstate=/s/c\nframe=none\nplayed_at=1\nemulator=standalone\n");
 	CHECK_EQ(pp_recent_parse(&g_m, want, strlen(want)), 0);
 	CHECK_EQ(g_m.n, 3);

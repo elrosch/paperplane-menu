@@ -711,7 +711,7 @@ void test_settings_emulators(void)
 			CHECK_EQ(pp_setting_choice(&s, id), i);
 			pp_setting_value(&s, id, v, sizeof v); CHECK_STR(v, e->name);
 			int len = pp_settings_format(&s, buf, sizeof buf);
-			static const char *const lower[] = { "gba", "snes", "n64", "psp", "amiga", "nds" };
+			static const char *const lower[] = { "gba", "snes", "n64", "psp", "amiga", "nds", "ps" };
 			snprintf(line, sizeof line, "\n%s_emulator=%s\n", lower[k], e->word);
 			CHECK(len > 0 && strstr(buf, line));
 			pp_settings_defaults(&t);

@@ -18,9 +18,11 @@ struct pp_emulator {
 };
 /* RetroAchievements takes no Hardcore unlocks from the core: its games are always casual, with states. */
 #define PP_EMU_F_CASUAL 1u
+/* Its games keep the processor at its top speed, as those of a system with PP_SYS_F_SLOW_START (main.c pp_cpu_game_top). */
+#define PP_EMU_F_CPU_TOP 2u
 
 /* The systems with a choice, in the order Settings has them: the k-th's key. */
-#define PP_EMU_SYSTEMS 6
+#define PP_EMU_SYSTEMS 7
 const char *pp_emu_system(int k);
 /* A system's i-th emulator, its default first; NULL past the end. */
 const struct pp_emulator *pp_emu_row(const char *system, int i);
